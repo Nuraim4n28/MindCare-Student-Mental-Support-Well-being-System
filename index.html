@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MindCare | Your Wellbeing Matters</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        body {
+            color: #263d50;
+            background: radial-gradient(circle at 10% 15%, rgba(191, 224, 244, .35), transparent 30%), radial-gradient(circle at 90% 80%, rgba(191, 224, 244, .3), transparent 30%), linear-gradient(135deg, #fff, #f0f7fc, #e8f2fa);
+            min-height: 100vh;
+        }
+        /* =========================
+           HEADER - GLASS NAVIGATION
+        ========================= */
+        
+        header {
+            width: 100%;
+            min-height: 85px;
+            padding: 12px 4%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            transition: background 0.3s ease;
+        }
+        
+        header::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient( 120deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05), rgba(85, 150, 189, 0.08));
+            pointer-events: none;
+        }
+        
+        header>* {
+            position: relative;
+            z-index: 1;
+        }
+        /* MINDCARE LOGO */
+        
+        .brand {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .brand img {
+            width: 190px;
+            height: auto;
+            max-height: 100px;
+            object-fit: contain;
+            display: block;
+            transition: transform .3s ease;
+        }
+        
+        .brand img:hover {
+            transform: scale(1.03);
+        }
+        /* NAVIGATION */
+        
+        nav {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 25px;
+            padding: 7px 10px;
+            border-radius: 50px;
+            /* Frosted glass */
+            background: rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(25px) saturate(180%);
+            -webkit-backdrop-filter: blur(25px) saturate(180%);
+            /* Glass reflection */
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow: 0 8px 25px rgba(40, 80, 110, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.8);
+        }
+        /* Navigation Links */
+        
+        nav a {
+            text-decoration: none;
+            color: #38566c;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 11px 20px;
+            border-radius: 50px;
+            border: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        /* Hover Effect */
+        
+        nav a:hover {
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(15px);
+            color: #285d82;
+        }
+        /* Active  Glass Pill */
+        
+        nav a.active {
+            background: rgba(207, 229, 243, 0.75);
+            color: #245779;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 3px 12px rgba(40, 93, 130, 0.08), inset 0 1px 2px rgba(255, 255, 255, 0.9);
+        }
+        /* LOGIN AND SIGNUP */
+        
+        .signup {
+            background: linear-gradient( 135deg, rgba(40, 93, 130, 0.95), rgba(85, 150, 189, 0.95));
+            color: white;
+            text-decoration: none;
+            padding: 11px 23px;
+            border-radius: 25px;
+            font-weight: 600;
+            box-shadow: 0 5px 15px rgba(40, 93, 130, 0.18);
+            transition: .3s;
+        }
+        
+        .signup:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(40, 93, 130, 0.25);
+        }
+        /* =========================
+           HERO SECTION
+        ========================= */
+        
+        .hero {
+            min-height: 620px;
+            padding: 70px 9%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 50px;
+            overflow: hidden;
+        }
+        
+        .hero-text {
+            flex: 1;
+        }
+        
+        .tagline {
+            display: inline-block;
+            background: #dceefa;
+            color: #245779;
+            padding: 10px 18px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 23px;
+        }
+        
+        .hero h1 {
+            font-size: clamp(36px, 5vw, 55px);
+            line-height: 1.18;
+            color: #234e6e;
+            margin-bottom: 22px;
+        }
+        
+        .hero h1 span {
+            color: #5596bd;
+        }
+        
+        .hero p {
+            color: #526c80;
+            font-size: 16px;
+            line-height: 1.9;
+            max-width: 510px;
+            margin-bottom: 30px;
+        }
+        
+        .support-btn {
+            display: inline-block;
+            background: #285d82;
+            color: white;
+            text-decoration: none;
+            padding: 15px 28px;
+            border-radius: 30px;
+            font-weight: bold;
+            transition: .3s;
+        }
+        
+        .support-btn:hover {
+            background: #173e5c;
+            transform: translateY(-4px);
+            box-shadow: 0 8px 18px rgba(30, 70, 100, .2);
+        }
+        /* =========================
+           ANIMATED BRAIN
+        ========================= */
+        
+        .hero-image {
+            flex: 1;
+            min-height: 450px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        
+        .illustration {
+            width: min(100%, 540px);
+            height: 450px;
+            background: linear-gradient(145deg, #d9effb, #b9d9ed);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            animation: softPulse 5s ease-in-out infinite;
+        }
+        
+        .brain-circle {
+            width: 270px;
+            height: 270px;
+            background: rgba(255, 255, 255, .65);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .brain {
+            font-size: 125px;
+            display: inline-block;
+            animation: brainFloat 3s ease-in-out infinite;
+            filter: drop-shadow(0 12px 12px rgba(40, 80, 110, .12));
+        }
+        
+        .float-card {
+            position: absolute;
+            background: white;
+            color: #30475a;
+            padding: 20px 25px;
+            border-radius: 25px;
+            box-shadow: 0 10px 30px rgba(50, 90, 120, .12);
+            font-size: 16px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        
+        .float-one {
+            top: 25px;
+            right: -5px;
+            animation: floatOne 4s ease-in-out infinite;
+        }
+        
+        .float-two {
+            bottom: 30px;
+            left: -15px;
+            animation: floatTwo 4.5s ease-in-out infinite;
+        }
+        /* =========================
+           ANIMATIONS
+        ========================= */
+        
+        @keyframes brainFloat {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-18px);
+            }
+        }
+        
+        @keyframes floatOne {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-12px);
+            }
+        }
+        
+        @keyframes floatTwo {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(12px);
+            }
+        }
+        
+        @keyframes softPulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.025);
+            }
+        }
+        /* =========================
+           INTRO SECTION
+        ========================= */
+        
+        .intro {
+            margin: 0 7%;
+            padding: 50px 30px;
+            text-align: center;
+            background: linear-gradient(120deg, #d7eafa, #edf6fc);
+            border-radius: 25px;
+        }
+        
+        .intro h2 {
+            color: #285d82;
+            font-size: 30px;
+            margin-bottom: 15px;
+        }
+        
+        .intro p {
+            color: #526c80;
+            line-height: 1.8;
+        }
+        /* =========================
+           FEATURES
+        ========================= */
+        
+        .features {
+            padding: 85px 8%;
+            text-align: center;
+        }
+        
+        .section-title {
+            color: #234e6e;
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+        
+        .section-description {
+            color: #61798b;
+            margin-bottom: 45px;
+            line-height: 1.7;
+        }
+        
+        .card-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 22px;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, .95);
+            padding: 30px 22px;
+            border-radius: 22px;
+            border: 2px solid #e1edf5;
+            box-shadow: 0 8px 22px rgba(40, 80, 110, .06);
+            transition: .3s;
+        }
+        
+        .card:hover,
+        .card:focus-within {
+            transform: translateY(-8px);
+            border-color: #285d82;
+            box-shadow: 0 12px 28px rgba(40, 80, 110, .13);
+        }
+        
+        .card-icon {
+            width: 75px;
+            height: 75px;
+            border-radius: 22px;
+            background: #e7f3fb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 35px;
+            margin: 0 auto 20px;
+        }
+        
+        .card h3 {
+            color: #285d82;
+            margin-bottom: 13px;
+            font-size: 19px;
+        }
+        
+        .card p {
+            color: #526c80;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 20px;
+        }
+        
+        .card a {
+            display: inline-block;
+            color: #20577e;
+            font-weight: bold;
+            text-decoration: none;
+            border-bottom: 2px solid #20577e;
+            padding-bottom: 3px;
+        }
+        
+        .card a:hover {
+            color: #102f47;
+            border-bottom-width: 3px;
+        }
+        /* =========================
+           SUPPORT SECTION
+        ========================= */
+        
+        .support-section {
+            margin: 10px 7% 70px;
+            padding: 55px 25px;
+            text-align: center;
+            background: linear-gradient(120deg, #285d82, #5596bd);
+            border-radius: 25px;
+            color: white;
+        }
+        
+        .support-section h2 {
+            font-size: 30px;
+            margin-bottom: 15px;
+        }
+        
+        .support-section p {
+            line-height: 1.8;
+            margin-bottom: 25px;
+        }
+        
+        .support-section a {
+            display: inline-block;
+            background: white;
+            color: #285d82;
+            padding: 13px 27px;
+            border-radius: 25px;
+            font-weight: bold;
+            text-decoration: none;
+            transition: .3s;
+        }
+        
+        .support-section a:hover {
+            background: #e8f3fb;
+            transform: translateY(-3px);
+        }
+        /* =========================
+           FOOTER
+        ========================= */
+        
+        footer {
+            background: #1f4059;
+            color: white;
+            padding: 35px 7%;
+            text-align: center;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+        
+        footer h3 {
+            font-size: 22px;
+            margin-bottom: 8px;
+        }
+        /* =========================
+           ACCESSIBILITY
+        ========================= */
+        
+        a:focus-visible,
+        button:focus-visible {
+            outline: 3px solid #111;
+            outline-offset: 5px;
+        }
+        
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+            .brain,
+            .float-one,
+            .float-two,
+            .illustration {
+                animation: none;
+            }
+            .card,
+            .support-btn {
+                transition: none;
+            }
+        }
+        /* =========================
+           TABLET RESPONSIVE
+        ========================= */
+        
+        @media (max-width: 1050px) {
+            header {
+                flex-wrap: wrap;
+                justify-content: space-between;
+            }
+            nav {
+                gap: 15px;
+            }
+            .hero {
+                padding: 60px 6%;
+            }
+            .card-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        /* =========================
+           MOBILE RESPONSIVE
+        ========================= */
+        
+        @media (max-width: 700px) {
+            header {
+                justify-content: center;
+                padding: 15px 5%;
+            }
+            .brand img {
+                width: 165px;
+                max-height: 55px;
+            }
+            nav {
+                width: 100%;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 15px;
+            }
+            nav a {
+                font-size: 12px;
+            }
+            .auth {
+                margin: auto;
+            }
+            .hero {
+                flex-direction: column;
+                text-align: center;
+                padding: 55px 7%;
+                gap: 25px;
+            }
+            .hero p {
+                margin-left: auto;
+                margin-right: auto;
+            }
+            .hero-image {
+                width: 100%;
+                min-height: 350px;
+            }
+            .illustration {
+                height: 300px;
+                width: 90%;
+            }
+            .brain-circle {
+                width: 190px;
+                height: 190px;
+            }
+            .brain {
+                font-size: 95px;
+            }
+            .float-card {
+                padding: 13px 15px;
+                font-size: 12px;
+            }
+            .float-one {
+                right: -5px;
+                top: 5px;
+            }
+            .float-two {
+                left: -5px;
+                bottom: 5px;
+            }
+            .intro {
+                margin: 0 5%;
+                padding: 35px 20px;
+            }
+            .features {
+                padding: 65px 7%;
+            }
+            .card-container {
+                grid-template-columns: 1fr;
+            }
+            .support-section {
+                margin: 10px 5% 50px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- =========================
+         HEADER
+    ========================== -->
+
+    <header>
+
+        <div class="brand">
+            <img src="gambar/logo.png" alt="MindCare Wellbeing System">
+        </div>
+
+        <nav>
+            <a href="#home" class="active">Home</a>
+
+            <a href="assessment.html" data-protected="true">
+                Self-Assessment
+            </a>
+
+            <a href="resources.html" data-protected="true">
+                Resources
+            </a>
+
+            <a href="counselling.html" data-protected="true">
+                Counselling
+            </a>
+        </nav>
+
+        <div class="auth">
+            <a href="login.html" class="login">Login</a>
+            <a href="signup.html" class="signup">Sign Up</a>
+        </div>
+
+    </header>
+
+
+    <!-- =========================
+         HERO SECTION
+    ========================== -->
+
+    <section class="hero" id="home">
+
+        <div class="hero-text">
+
+            <span class="tagline">
+                YOUR MENTAL WELLNESS MATTERS
+            </span>
+
+            <h1>
+                Your Mind Matters.
+                <span>Your Wellbeing Comes First.</span>
+            </h1>
+
+            <p>
+                Welcome to MindCare, a safe space to understand your emotions, explore mental wellness resources and get the support you need. You are never alone on your journey.
+            </p>
+
+            <a href="counselling.html" class="support-btn" data-protected="true">
+                Get Support →
+            </a>
+
+        </div>
+
+
+        <!-- ANIMATED BRAIN -->
+
+        <div class="hero-image">
+
+            <div class="illustration">
+
+                <div class="brain-circle">
+                    <div class="brain">🧠</div>
+                </div>
+
+                <div class="float-card float-one">
+                    💙 Take Care of Yourself
+                </div>
+
+                <div class="float-card float-two">
+                    🌱 One Step at a Time
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================
+         INTRO SECTION
+    ========================== -->
+
+    <section class="intro">
+
+        <h2>
+            Take a Moment for Yourself.
+        </h2>
+
+        <p>
+            Small steps towards better mental health can make a big difference. Start your journey with MindCare today.
+        </p>
+
+    </section>
+
+
+    <!-- =========================
+         FEATURES SECTION
+    ========================== -->
+
+    <section class="features" id="features">
+
+        <h2 class="section-title">
+            Explore MindCare
+        </h2>
+
+        <p class="section-description">
+            Discover tools and support designed to help you take care of your mental wellbeing.
+        </p>
+
+
+        <div class="card-container">
+
+            <!-- SELF ASSESSMENT -->
+
+            <div class="card">
+
+                <div class="card-icon">📝</div>
+
+                <h3>Self-Assessment</h3>
+
+                <p>
+                    Understand your emotions and check your mental wellbeing through self-assessment.
+                </p>
+
+                <a href="assessment.html" data-protected="true">
+                    Explore More →
+                </a>
+
+            </div>
+
+
+            <!-- WELLNESS RESOURCES -->
+
+            <div class="card">
+
+                <div class="card-icon">📚</div>
+
+                <h3>Wellness Resources</h3>
+
+                <p>
+                    Explore helpful articles, tips and resources to improve your mental wellness.
+                </p>
+
+                <a href="resources.html" data-protected="true">
+                    Explore More →
+                </a>
+
+            </div>
+
+
+            <!-- COUNSELLING -->
+
+            <div class="card">
+
+                <div class="card-icon">💬</div>
+
+                <h3>Counselling</h3>
+
+                <p>
+                    Connect with counselling support and find a safe space to share your concerns.
+                </p>
+
+                <a href="counselling.html" data-protected="true">
+                    Get Support →
+                </a>
+
+            </div>
+
+
+            <!-- MY PROGRESS -->
+
+            <div class="card">
+
+                <div class="card-icon">📊</div>
+
+                <h3>My Progress</h3>
+
+                <p>
+                    Keep track of your wellbeing journey and reflect on your personal progress.
+                </p>
+
+                <a href="progress.html" data-protected="true">
+                    View Progress →
+                </a>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================
+         SUPPORT SECTION
+    ========================== -->
+
+    <section class="support-section" id="support">
+
+        <h2>
+            You Don't Have to Face It Alone.
+        </h2>
+
+        <p>
+            Asking for help is a sign of strength. Take the first step towards a healthier mind.
+        </p>
+
+        <a href="counselling.html" data-protected="true">
+            Find Support →
+        </a>
+
+    </section>
+
+
+    <!-- =========================
+         FOOTER
+    ========================== -->
+
+    <footer>
+
+        <h3>MindCare 💙</h3>
+
+        <p>
+            Your wellbeing matters. Take care of your mind.
+        </p>
+
+        <p>
+            © 2026 MindCare. All Rights Reserved.
+        </p>
+
+    </footer>
+
+
+    <!-- =========================
+         JAVASCRIPT
+    ========================== -->
+
+    <script>
+        // ==================================
+        // CHECK LOGIN STATUS
+        // ==================================
+
+        function isLoggedIn() {
+
+            return localStorage.getItem("mindcareLoggedIn") === "true";
+
+        }
+
+
+        // ==================================
+        // PROTECT LINKS
+        // ==================================
+
+        document.querySelectorAll('[data-protected="true"]').forEach(link => {
+
+            link.addEventListener("click", function(event) {
+
+                if (!isLoggedIn()) {
+
+                    event.preventDefault();
+
+                    localStorage.setItem(
+                        "mindcareRedirect",
+                        this.getAttribute("href")
+                    );
+
+                    window.location.href = "login.html";
+
+                }
+
+            });
+
+        });
+
+
+        // ==================================
+        // ACTIVE NAVIGATION
+        // ==================================
+
+        const navLinks = document.querySelectorAll("nav a");
+
+        navLinks.forEach(link => {
+
+            link.addEventListener("click", function() {
+
+                navLinks.forEach(item => {
+                    item.classList.remove("active");
+                });
+
+                this.classList.add("active");
+
+            });
+
+        });
+    </script>
+
+</body>
+
+</html>
