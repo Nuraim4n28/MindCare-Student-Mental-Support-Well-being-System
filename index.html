@@ -37,13 +37,14 @@
             gap: 20px;
             transition: background 0.3s ease;
             background-color: #96aac5;
+            position: relative;
         }
         
         header::before {
             content: "";
             position: absolute;
             inset: 0;
-            background: linear-gradient( 120deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05), rgba(85, 150, 189, 0.08));
+            background: linear-gradient(120deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05), rgba(85, 150, 189, 0.08));
             pointer-events: none;
         }
         
@@ -80,15 +81,12 @@
             gap: 25px;
             padding: 7px 10px;
             border-radius: 50px;
-            /* Frosted glass */
             background: rgba(255, 255, 255, 0.35);
             backdrop-filter: blur(25px) saturate(180%);
             -webkit-backdrop-filter: blur(25px) saturate(180%);
-            /* Glass reflection */
             border: 1px solid rgba(255, 255, 255, 0.65);
             box-shadow: 0 8px 25px rgba(40, 80, 110, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.8);
         }
-        /* Navigation Links */
         
         nav a {
             text-decoration: none;
@@ -100,14 +98,12 @@
             border: 1px solid transparent;
             transition: all 0.3s ease;
         }
-        /* Hover Effect */
         
         nav a:hover {
             background: rgba(255, 255, 255, 0.55);
             backdrop-filter: blur(15px);
             color: #285d82;
         }
-        /* Active  Glass Pill */
         
         nav a.active {
             background: rgba(207, 229, 243, 0.75);
@@ -118,7 +114,7 @@
         /* LOGIN AND SIGNUP */
         
         .signup {
-            background: linear-gradient( 135deg, rgba(40, 93, 130, 0.95), rgba(85, 150, 189, 0.95));
+            background: linear-gradient(135deg, rgba(40, 93, 130, 0.95), rgba(85, 150, 189, 0.95));
             color: white;
             text-decoration: none;
             padding: 11px 23px;
@@ -131,6 +127,53 @@
         .signup:hover {
             transform: translateY(-3px);
             box-shadow: 0 8px 20px rgba(40, 93, 130, 0.25);
+        }
+        /* USER PROFILE BUTTON */
+        
+        .auth .user-profile {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: #34536d;
+            padding: 7px 12px;
+            border-radius: 30px;
+            background: transparent;
+            transition: 0.3s;
+        }
+        
+        .auth .user-profile:hover {
+            background: rgba(220, 238, 249, 0.5);
+        }
+        
+        .auth .profile-avatar {
+            width: 38px;
+            height: 38px;
+            min-width: 38px;
+            border-radius: 50%;
+            background: #dceefa;
+            color: #285d82;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            overflow: hidden;
+        }
+        
+        .auth .profile-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+        
+        .auth .profile-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: #34536d;
+            text-decoration: none;
         }
         /* =========================
            HERO SECTION
@@ -148,6 +191,7 @@
         
         .hero-text {
             flex: 1;
+            min-width: 0;
         }
         
         .tagline {
@@ -168,8 +212,30 @@
             margin-bottom: 22px;
         }
         
-        .hero h1 span {
+        .hero h1 .typewriter-dark {
+            color: #234e6e;
+        }
+        
+        .hero h1 .typewriter-blue {
             color: #5596bd;
+        }
+        /* TYPEWRITER CURSOR */
+        
+        .typewriter-cursor {
+            display: inline-block;
+            color: #285d82;
+            font-weight: 400;
+            animation: blinkCursor 0.7s infinite;
+        }
+        
+        @keyframes blinkCursor {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0;
+            }
         }
         
         .hero p {
@@ -207,6 +273,7 @@
             justify-content: center;
             align-items: center;
             position: relative;
+            min-width: 0;
         }
         
         .illustration {
@@ -360,6 +427,7 @@
             border: 2px solid #e1edf5;
             box-shadow: 0 8px 22px rgba(40, 80, 110, .06);
             transition: .3s;
+            min-width: 0;
         }
         
         .card:hover,
@@ -479,7 +547,8 @@
             .brain,
             .float-one,
             .float-two,
-            .illustration {
+            .illustration,
+            .typewriter-cursor {
                 animation: none;
             }
             .card,
@@ -582,6 +651,75 @@
                 margin: 10px 5% 50px;
             }
         }
+        /* =========================
+           RESPONSIVE SUPPORT FOR BROWSER ZOOM
+        ========================= */
+        
+        img {
+            max-width: 100%;
+            height: auto;
+        }
+        
+        .hero-text,
+        .hero-image,
+        .card,
+        .intro,
+        .support-section {
+            min-width: 0;
+        }
+        
+        @media screen and (max-width: 1050px) {
+            header {
+                flex-wrap: wrap;
+            }
+            nav {
+                flex-wrap: wrap;
+            }
+            .hero {
+                flex-wrap: wrap;
+            }
+            .card-container {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        
+        @media screen and (max-width: 700px) {
+            header {
+                flex-direction: column;
+            }
+            nav {
+                width: 100%;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .hero {
+                flex-direction: column;
+            }
+            .card-container {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+        
+        @media screen and (max-width: 400px) {
+            .hero h1 {
+                font-size: clamp(30px, 9vw, 36px);
+            }
+            .float-card {
+                white-space: normal;
+                max-width: 45%;
+                text-align: center;
+            }
+            nav {
+                gap: 5px;
+            }
+            nav a {
+                padding: 9px 12px;
+            }
+            .auth .user-profile {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
     </style>
 </head>
 
@@ -600,6 +738,10 @@
         <nav>
             <a href="#home" class="active">Home</a>
 
+            <a href="dashboard.html" data-protected="true">
+                Dashboard
+            </a>
+
             <a href="assessment.html" data-protected="true">
                 Self-Assessment
             </a>
@@ -613,13 +755,19 @@
             </a>
         </nav>
 
-        <div class="auth">
-            <a href="login.html" class="login">Login</a>
-            <a href="signup.html" class="signup">Sign Up</a>
+        <div class="auth" id="authSection">
+
+            <a href="login.html" class="login">
+                Login
+            </a>
+
+            <a href="signup.html" class="signup">
+                Sign Up
+            </a>
+
         </div>
 
     </header>
-
 
     <!-- =========================
          HERO SECTION
@@ -633,21 +781,18 @@
                 YOUR MENTAL WELLNESS MATTERS
             </span>
 
-            <h1>
-                Your Mind Matters.
-                <span>Your Wellbeing Comes First.</span>
+            <h1 class="typewriter-heading">
+                <span id="headingDark" class="typewriter-dark"></span><br>
+                <span id="headingBlue" class="typewriter-blue"></span><span class="typewriter-cursor">|</span>
             </h1>
 
-            <p>
-                Welcome to MindCare, a safe space to understand your emotions, explore mental wellness resources and get the support you need. You are never alone on your journey.
-            </p>
+            <p id="paragraphText"></p>
 
             <a href="counselling.html" class="support-btn" data-protected="true">
                 Get Support →
             </a>
 
         </div>
-
 
         <!-- ANIMATED BRAIN -->
 
@@ -673,7 +818,6 @@
 
     </section>
 
-
     <!-- =========================
          INTRO SECTION
     ========================== -->
@@ -690,7 +834,6 @@
 
     </section>
 
-
     <!-- =========================
          FEATURES SECTION
     ========================== -->
@@ -704,7 +847,6 @@
         <p class="section-description">
             Discover tools and support designed to help you take care of your mental wellbeing.
         </p>
-
 
         <div class="card-container">
 
@@ -726,7 +868,6 @@
 
             </div>
 
-
             <!-- WELLNESS RESOURCES -->
 
             <div class="card">
@@ -745,7 +886,6 @@
 
             </div>
 
-
             <!-- COUNSELLING -->
 
             <div class="card">
@@ -763,7 +903,6 @@
                 </a>
 
             </div>
-
 
             <!-- MY PROGRESS -->
 
@@ -787,7 +926,6 @@
 
     </section>
 
-
     <!-- =========================
          SUPPORT SECTION
     ========================== -->
@@ -808,7 +946,6 @@
 
     </section>
 
-
     <!-- =========================
          FOOTER
     ========================== -->
@@ -827,7 +964,6 @@
 
     </footer>
 
-
     <!-- =========================
          JAVASCRIPT
     ========================== -->
@@ -838,9 +974,7 @@
         // ==================================
 
         function isLoggedIn() {
-
             return localStorage.getItem("mindcareLoggedIn") === "true";
-
         }
 
 
@@ -887,6 +1021,139 @@
                 this.classList.add("active");
 
             });
+
+        });
+
+
+        // ==========================================
+        // USER PROFILE DISPLAY
+        // ==========================================
+
+        document.addEventListener("DOMContentLoaded", function() {
+
+                    const authSection = document.getElementById("authSection");
+
+                    const loggedIn =
+                        localStorage.getItem("mindcareLoggedIn") === "true";
+
+                    if (loggedIn && authSection) {
+
+                        const studentName =
+                            localStorage.getItem("mindcareName") ||
+                            localStorage.getItem("userName") ||
+                            localStorage.getItem("username") ||
+                            "Student";
+
+                        const savedPhoto =
+                            localStorage.getItem("mindcareProfileImage");
+
+                        const firstLetter = studentName.trim().charAt(0).toUpperCase();
+
+                        authSection.innerHTML = `
+                    <a href="profile.html" class="user-profile">
+
+                        <div class="profile-avatar">
+                            ${
+                                savedPhoto
+                                    ? `<img src="${savedPhoto}" alt="Profile Picture">`
+                                    : firstLetter
+                            }
+                        </div>
+
+                        <span class="profile-name">${studentName}</span>
+
+                    </a>
+                `;
+            }
+        });
+
+
+        // ==================================
+        // TYPEWRITER EFFECT - HERO TEXT
+        // ==================================
+
+        document.addEventListener("DOMContentLoaded", function() {
+
+            const headingDark = document.getElementById("headingDark");
+            const headingBlue = document.getElementById("headingBlue");
+            const paragraph = document.getElementById("paragraphText");
+            const cursor = document.querySelector(".typewriter-cursor");
+
+            const firstHeading = "Your Mind Matters.";
+            const secondHeading = "Your Wellbeing Comes First.";
+
+            const paragraphContent =
+                "Welcome to MindCare, a safe space to understand your emotions, explore mental wellness resources and get the support you need. You are never alone on your journey.";
+
+            const reducedMotion = window.matchMedia(
+                "(prefers-reduced-motion: reduce)"
+            ).matches;
+
+            if (reducedMotion) {
+                headingDark.textContent = firstHeading;
+                headingBlue.textContent = secondHeading;
+                paragraph.textContent = paragraphContent;
+                cursor.style.display = "none";
+                return;
+            }
+
+            let firstIndex = 0;
+            let secondIndex = 0;
+            let paragraphIndex = 0;
+
+            function typeFirstHeading() {
+
+                if (firstIndex < firstHeading.length) {
+
+                    headingDark.textContent += firstHeading.charAt(firstIndex);
+
+                    firstIndex++;
+
+                    setTimeout(typeFirstHeading, 65);
+
+                } else {
+
+                    setTimeout(typeSecondHeading, 300);
+
+                }
+            }
+
+            function typeSecondHeading() {
+
+                if (secondIndex < secondHeading.length) {
+
+                    headingBlue.textContent += secondHeading.charAt(secondIndex);
+
+                    secondIndex++;
+
+                    setTimeout(typeSecondHeading, 65);
+
+                } else {
+
+                    setTimeout(typeParagraph, 350);
+
+                }
+            }
+
+            function typeParagraph() {
+
+                if (paragraphIndex < paragraphContent.length) {
+
+                    paragraph.textContent += paragraphContent.charAt(paragraphIndex);
+
+                    paragraphIndex++;
+
+                    setTimeout(typeParagraph, 25);
+
+                } else {
+
+                    // Hide cursor when typing is completed
+                    cursor.style.display = "none";
+
+                }
+            }
+
+            typeFirstHeading();
 
         });
     </script>

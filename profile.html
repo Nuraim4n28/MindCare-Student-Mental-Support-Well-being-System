@@ -153,6 +153,14 @@
             justify-content: center;
             align-items: center;
             font-size: 15px;
+            overflow: hidden;
+        }
+        
+        .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
         }
         /* CONTENT */
         
@@ -195,18 +203,57 @@
             color: #285675;
             margin-bottom: 25px;
         }
+        /* PROFILE IMAGE */
         
         .profile-icon {
-            width: 65px;
-            height: 65px;
+            width: 110px;
+            height: 110px;
             background: #e5f2fb;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 28px;
-            margin-bottom: 25px;
+            overflow: hidden;
+            margin-bottom: 12px;
+            border: 3px solid #d5e8f5;
         }
+        
+        .profile-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+        
+        .upload-photo {
+            display: inline-block;
+            margin-bottom: 25px;
+            padding: 9px 16px;
+            background: #e5f2fb;
+            color: #285d82;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: .3s;
+        }
+        
+        .upload-photo:hover {
+            background: #d4e9f7;
+        }
+        
+        .remove-photo {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 9px 16px;
+            background: #f2f5f8;
+            color: #60798c;
+            border: none;
+            border-radius: 7px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        /* FORM */
         
         .form-group {
             margin-bottom: 22px;
@@ -393,7 +440,19 @@
 
             <div class="profile-card">
 
-                <div class="profile-icon">👤</div>
+                <div class="profile-icon" id="profilePhotoPreview">
+                    👤
+                </div>
+
+                <input type="file" id="profilePhotoInput" accept="image/*" hidden>
+
+                <label for="profilePhotoInput" class="upload-photo">
+                    📷 Upload Profile Picture
+                </label>
+
+                <button type="button" class="remove-photo" id="removePhotoBtn">
+                    🗑️ Remove Photo
+                </button>
 
                 <h2>Personal Details</h2>
 
@@ -415,8 +474,8 @@
                     </div>
 
                     <button type="submit" class="update-btn">
-                    Update Profile
-                </button>
+                        Update Profile
+                    </button>
 
                 </form>
 
@@ -447,12 +506,134 @@
         document.getElementById("email").value = savedEmail;
         document.getElementById("phone").value = savedPhone;
 
+
+        // PROFILE PHOTO
+        const profilePhotoInput = document.getElementById("profilePhotoInput");
+        const profilePhotoPreview = document.getElementById("profilePhotoPreview");
+        const userInitial = document.getElementById("userInitial");
+
+        function displayProfilePhoto() {
+            const savedPhoto = localStorage.getItem("mindcareProfileImage");
+
+            if (savedPhoto) {
+                profilePhotoPreview.innerHTML = "";
+
+                const profileImage = document.createElement("img");
+                profileImage.src = savedPhoto;
+                profileImage.alt = "Profile Picture";
+
+                profilePhotoPreview.appendChild(profileImage);
+
+                userInitial.innerHTML = "";
+
+                const headerImage = document.createElement("img");
+                headerImage.src = savedPhoto;
+                headerImage.alt = "Profile Picture";
+
+                userInitial.appendChild(headerImage);
+
+            } else {
+                profilePhotoPreview.textContent = "👤";
+
+                const name = document.getElementById("name").value || "Student";
+                userInitial.textContent = name.charAt(0).toUpperCase();
+            }
+        }
+
+
+        // UPLOAD PROFILE PHOTO
+        profilePhotoInput.addEventListener("change", function(event) {
+
+            const file = event.target.files[0];
+
+            if (!file) {
+                return;
+            }
+
+            if (!file.type.startsWith("image/")) {
+                alert("Please select an image file.");
+                profilePhotoInput.value = "";
+                return;
+            }
+
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+
+                const image = new Image();
+
+                image.onload = function() {
+
+                    // Resize image to reduce storage size
+                    const canvas = document.createElement("canvas");
+                    const maxSize = 500;
+
+                    let width = image.width;
+                    let height = image.height;
+
+                    if (width > height && width > maxSize) {
+                        height = height * (maxSize / width);
+                        width = maxSize;
+                    } else if (height > maxSize) {
+                        width = width * (maxSize / height);
+                        height = maxSize;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+
+                    const context = canvas.getContext("2d");
+                    context.drawImage(image, 0, 0, width, height);
+
+                    const compressedImage = canvas.toDataURL("image/jpeg", 0.8);
+
+                    try {
+                        localStorage.setItem(
+                            "mindcareProfileImage",
+                            compressedImage
+                        );
+
+                        displayProfilePhoto();
+
+                        alert("Profile picture uploaded successfully!");
+
+                    } catch (error) {
+                        alert("Unable to save this image. Please choose a smaller image.");
+                    }
+                };
+
+                image.onerror = function() {
+                    alert("Unable to load this image.");
+                };
+
+                image.src = e.target.result;
+            };
+
+            reader.readAsDataURL(file);
+        });
+
+
+        // REMOVE PROFILE PHOTO
+        document.getElementById("removePhotoBtn").addEventListener("click", function() {
+
+            localStorage.removeItem("mindcareProfileImage");
+
+            displayProfilePhoto();
+
+            profilePhotoInput.value = "";
+
+            alert("Profile picture removed.");
+        });
+
+
+        // UPDATE HEADER
         function updateHeader() {
+
             const name = document.getElementById("name").value || "Student";
 
             document.getElementById("userDisplay").textContent = name;
-            document.getElementById("userInitial").textContent =
-                name.charAt(0).toUpperCase();
+
+            displayProfilePhoto();
         }
 
         updateHeader();
