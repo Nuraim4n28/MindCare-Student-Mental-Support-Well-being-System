@@ -1,0 +1,16 @@
+<?php
+$host = "localhost";
+$username = "root";
+$password = "Mindcare";
+$database = "mindcare_db";
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+try {
+    $conn = new mysqli($host, $username, $password, $database);
+    $conn->set_charset("utf8mb4");
+} catch (mysqli_sql_exception $e) {
+    error_log("Database Connection Error: " . $e->getMessage());
+    die("Database connection failed. Please check your MySQL configuration in db.php.");
+}
+?>
