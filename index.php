@@ -85,11 +85,6 @@ if ($role === 'admin') {
             padding: 15px 28px; border-radius: 30px; font-weight: bold; font-size: 14px; transition: .3s;
         }
         .support-btn:hover { background: #173e5c; transform: translateY(-3px); box-shadow: 0 8px 18px rgba(30, 70, 100, .2); }
-        .secondary-btn {
-            display: inline-block; background: white; color: #285d82; border: 1px solid #b9d9ed;
-            text-decoration: none; padding: 14px 24px; border-radius: 30px; font-weight: 700; font-size: 14px; transition: .3s;
-        }
-        .secondary-btn:hover { background: #edf6fc; }
         .hero-image { flex: 1; min-height: 420px; display: flex; justify-content: center; align-items: center; position: relative; min-width: 0; }
         .illustration {
             width: min(100%, 480px); height: 410px; background: linear-gradient(145deg, #d9effb, #b9d9ed);
@@ -166,7 +161,7 @@ if ($role === 'admin') {
             <a href="logout.php" class="login-link">Sign Out</a>
         <?php else: ?>
             <a href="login.php" class="login-link">Sign In</a>
-            <a href="signup.php" class="signup">Student Sign Up</a>
+            <a href="signup.php" class="signup">Sign Up</a>
         <?php endif; ?>
     </div>
 </header>
@@ -183,8 +178,7 @@ if ($role === 'admin') {
             <?php if ($isLoggedIn): ?>
                 <a href="<?php echo htmlspecialchars($portalUrl); ?>" class="support-btn">Open My Dashboard →</a>
             <?php else: ?>
-                <a href="signup.php" class="support-btn">Get Started as Student →</a>
-                <a href="login.php" class="secondary-btn">Staff / Counsellor / Admin Login</a>
+                <a href="signup.php" class="support-btn">Get Support →</a>
             <?php endif; ?>
         </div>
     </div>
@@ -199,21 +193,21 @@ if ($role === 'admin') {
 </section>
 
 <section class="intro">
-    <h2>Three Integrated Portals for Campus Wellbeing</h2>
+    <h2>Take a Moment for Yourself.</h2>
     <p>
-        MindCare supports <strong>Students</strong> with 20-item stress check-ins, progress tracking, wellness resources, and private session booking; equips <strong>Counsellors</strong> with session queues and notes; and empowers <strong>Admins</strong> with campus oversight.
+        Small steps towards better mental health can make a big difference. Start your journey with MindCare today.
     </p>
 </section>
 
 <section class="features" id="features">
     <h2 class="section-title">Explore MindCare</h2>
-    <p class="section-description">Tools and confidential support designed for university wellbeing.</p>
+    <p class="section-description">Discover tools and support designed to help you take care of your mental wellbeing.</p>
     <div class="card-container">
         <div class="card">
             <div>
                 <div class="card-icon">📝</div>
                 <h3>Self-Assessment</h3>
-                <p>Complete a 20-item stress reflection scored out of 80 with instant tier feedback (Lower, Moderate, Higher).</p>
+                <p>Understand your emotions and check your mental wellbeing through self-assessment.</p>
             </div>
             <a href="<?php echo $isLoggedIn ? 'assessment.php' : 'login.php'; ?>">Explore More →</a>
         </div>
@@ -221,7 +215,7 @@ if ($role === 'admin') {
             <div>
                 <div class="card-icon">📚</div>
                 <h3>Wellness Resources</h3>
-                <p>Access curated articles and guides on stress management, sleep hygiene, and daily balance.</p>
+                <p>Explore helpful articles, tips and resources to improve your mental wellness.</p>
             </div>
             <a href="<?php echo $isLoggedIn ? 'resources.php' : 'login.php'; ?>">Explore More →</a>
         </div>
@@ -229,7 +223,7 @@ if ($role === 'admin') {
             <div>
                 <div class="card-icon">💬</div>
                 <h3>Counselling</h3>
-                <p>Book private one-on-one sessions with campus counsellors and track confirmation updates.</p>
+                <p>Connect with counselling support and find a safe space to share your concerns.</p>
             </div>
             <a href="<?php echo $isLoggedIn ? 'counselling.php' : 'login.php'; ?>">Get Support →</a>
         </div>
@@ -237,7 +231,7 @@ if ($role === 'admin') {
             <div>
                 <div class="card-icon">📊</div>
                 <h3>My Progress</h3>
-                <p>Review your assessment history, score indicators, and wellbeing reflections over time.</p>
+                <p>Keep track of your wellbeing journey and reflect on your personal progress.</p>
             </div>
             <a href="<?php echo $isLoggedIn ? 'progress.php' : 'login.php'; ?>">View Progress →</a>
         </div>
