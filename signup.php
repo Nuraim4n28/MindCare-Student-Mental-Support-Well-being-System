@@ -74,7 +74,8 @@ $conn->close();
     <title>MindCare | Student Sign Up</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
-        body { min-height: 100vh; color: #263d50; background: linear-gradient(135deg, #f7fbff, #e8f3fb, #f5f8ff); }
+        body { min-height: 100vh; color: #263d50; background: linear-gradient(rgba(231, 243, 252, 0.52), rgba(231, 243, 252, 0.65)),
+                url("gambar/login.png") center / cover no-repeat fixed; }
         header {
             min-height: 85px; padding: 14px 7%; display: flex; align-items: center; justify-content: space-between;
             gap: 20px; background: white; box-shadow: 0 3px 15px rgba(30, 70, 100, .07);
