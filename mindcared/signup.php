@@ -2,7 +2,6 @@
 session_start();
 require_once "db.php";
 require_once "auth.php";
-require_once "includes/mailer.php";
 
 if (isset($_SESSION['mindcareLoggedIn']) && $_SESSION['mindcareLoggedIn'] === true && isset($_SESSION['role'])) {
     redirectByRole($_SESSION['role']);
@@ -29,72 +28,34 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif ($password !== $confirmPassword) {
         $error = "Passwords do not match.";
     } else {
-        $check = $conn->prepare("SELECT user_id, email_verified FROM users WHERE email = ? LIMIT 1");
+        $check = $conn->prepare("SELECT user_id FROM users WHERE email = ? LIMIT 1");
         $check->bind_param("s", $email);
         $check->execute();
         $existing = $check->get_result()->fetch_assoc();
         $check->close();
 
-        if ($existing && (int)$existing['email_verified'] === 1) {
-            $error = "An account with this email already exists and is verified.";
+        if ($existing) {
+            $error = "An account with this email already exists.";
         } else {
             $hashed = password_hash($password, PASSWORD_DEFAULT);
             $role = "student";
             $status = "Active";
-            $verified = 0;
+            $verified = 1; // Terus aktif/verified tanpa OTP
 
-            if ($existing) {
-                $userId = (int)$existing['user_id'];
-                $upd = $conn->prepare("UPDATE users SET full_name = ?, phone = ?, password = ?, email_verified = 0 WHERE user_id = ?");
-                $upd->bind_param("sssi", $fullName, $phone, $hashed, $userId);
-                $upd->execute();
-                $upd->close();
-            } else {
-                $insert = $conn->prepare("INSERT INTO users (full_name, email, phone, password, role, status, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?)");
-                $insert->bind_param("ssssssi", $fullName, $email, $phone, $hashed, $role, $status, $verified);
-                if (!$insert->execute()) {
-                    $error = "Registration failed. Please try again.";
-                }
-                $userId = (int)$insert->insert_id;
+            $insert = $conn->prepare("INSERT INTO users (full_name, email, phone, password, role, status, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $insert->bind_param("ssssssi", $fullName, $email, $phone, $hashed, $role, $status, $verified);
+            
+            if ($insert->execute()) {
                 $insert->close();
-            }
-
-            if ($error === "") {
-                // Invalidate old OTPs
-                $inv = $conn->prepare("UPDATE email_verifications SET is_used = 1 WHERE user_id = ?");
-                $inv->bind_param("i", $userId);
-                $inv->execute();
-                $inv->close();
-
-                $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-                $expiresAt = date('Y-m-d H:i:s', time() + (15 * 60));
-
-                $ev = $conn->prepare("INSERT INTO email_verifications (user_id, email, otp_code, expires_at) VALUES (?, ?, ?, ?)");
-                $ev->bind_param("isss", $userId, $email, $otp, $expiresAt);
-                $ev->execute();
-                $ev->close();
-
-                $subject = "MindCare | Verify Your UTeM Email (OTP: $otp)";
-                $body = "
-                    <div style='font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #dce8f1;border-radius:12px;'>
-                        <h2 style='color:#285d82;'>Welcome to MindCare, " . htmlspecialchars($fullName) . "</h2>
-                        <p style='color:#4a657a;'>Use the 6-digit verification code below to confirm your official UTeM student email:</p>
-                        <div style='font-size:32px;font-weight:800;letter-spacing:8px;color:#285d82;background:#edf6fc;padding:16px;text-align:center;border-radius:10px;margin:20px 0;'>$otp</div>
-                        <p style='font-size:13px;color:#6c8294;'>This code expires in <strong>15 minutes</strong>. If you did not create this account, please ignore this email.</p>
-                    </div>
-                ";
-                $mailRes = sendMindCareEmail($email, $subject, $body);
-
-                $_SESSION['pending_verify_email'] = $email;
-                if (!$mailRes['ok']) {
-                    $_SESSION['verify_notice'] = "Akaun didaftarkan. Nota sistem: " . $mailRes['error'];
-                } else {
-                    $_SESSION['verify_notice'] = "Kod OTP 6-digit telah dihantar ke $email. Sila semak Inbox atau Spam.";
-                }
-
                 $conn->close();
-                header("Location: verify_email.php");
+                
+                // Simpan mesej berjaya (pilihan, jika login.php anda ada paparkan session ini)
+                $_SESSION['signup_success'] = "Akaun berjaya didaftarkan! Sila log masuk.";
+                header("Location: login.php");
                 exit();
+            } else {
+                $error = "Registration failed. Please try again.";
+                $insert->close();
             }
         }
     }
@@ -174,7 +135,7 @@ $conn->close();
 <main class="container">
     <div class="signup-box">
         <h1>Create your account</h1>
-        <p class="subtitle">We will send a 6-digit OTP to verify your official UTeM student email.</p>
+        <p class="subtitle">Register using your official UTeM student email to get started.</p>
 
         <?php if ($error !== ""): ?>
             <div class="error-box"><?php echo htmlspecialchars($error); ?></div>
@@ -215,7 +176,7 @@ $conn->close();
                 <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter your password" minlength="8" required>
                 <div class="hint-text" id="matchHint"></div>
             </div>
-            <button type="submit" class="submit-btn">Create Account & Send OTP →</button>
+            <button type="submit" class="submit-btn">Create Account →</button>
         </form>
 
         <p class="login-text">
