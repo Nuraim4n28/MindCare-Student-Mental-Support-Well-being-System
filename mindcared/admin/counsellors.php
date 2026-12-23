@@ -7,89 +7,98 @@ require_once "../includes/staff_layout.php";
 
 $userName = $_SESSION['mindcareName'] ?? 'Admin';
 $msg = "";
-$generatedPass = "";
-$createdEmail = "";
 $err = "";
 
-function generateRandomStaffPassword(int $length = 12): string {
-    $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    $lower = 'abcdefghijkmnopqrstuvwxyz';
-    $digits = '23456789';
-    $symbols = '@#$!%&*';
-
-    $chars = [
-        $upper[random_int(0, strlen($upper) - 1)],
-        $lower[random_int(0, strlen($lower) - 1)],
-        $digits[random_int(0, strlen($digits) - 1)],
-        $symbols[random_int(0, strlen($symbols) - 1)],
-    ];
-
-    $all = $upper . $lower . $digits . $symbols;
-    for ($i = count($chars); $i < $length; $i++) {
-        $chars[] = $all[random_int(0, strlen($all) - 1)];
+$editRow = null;
+if (isset($_GET['edit'])) {
+    $editId = (int)$_GET['edit'];
+    if ($editId > 0) {
+        $eStmt = $conn->prepare("SELECT counsellor_id, full_name, email, specialty, room_location, is_available FROM counsellors WHERE counsellor_id = ? LIMIT 1");
+        $eStmt->bind_param("i", $editId);
+        $eStmt->execute();
+        $editRow = $eStmt->get_result()->fetch_assoc();
+        $eStmt->close();
     }
-    shuffle($chars);
-    return implode('', $chars);
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = $_POST['action'] ?? '';
-    if ($action === 'add') {
+
+    if ($action === 'save') {
+        $cid = (int)($_POST['counsellor_id'] ?? 0);
         $fullName = trim($_POST['full_name'] ?? '');
         $email = trim(strtolower($_POST['email'] ?? ''));
         $specialty = trim($_POST['specialty'] ?? '');
         $room = trim($_POST['room_location'] ?? '');
+        $avail = isset($_POST['is_available']) ? 1 : 0;
 
         if ($fullName === '' || $email === '' || $specialty === '') {
-            $err = "Please fill in full name, email, and specialty.";
+            $err = "Nama penuh, e-mel UTeM, dan kepakaran wajib diisi.";
         } elseif (($emailErr = validateOfficialEmail($email, 'counsellor')) !== '') {
             $err = $emailErr;
         } else {
-            $chk = $conn->prepare("SELECT user_id FROM users WHERE email = ? LIMIT 1");
-            $chk->bind_param("s", $email);
-            $chk->execute();
-            $chk->store_result();
+            $uStmt = $conn->prepare("SELECT user_id FROM users WHERE email = ? AND role = 'counsellor' LIMIT 1");
+            $uStmt->bind_param("s", $email);
+            $uStmt->execute();
+            $linkedUser = $uStmt->get_result()->fetch_assoc();
+            $uStmt->close();
+            $linkedUserId = $linkedUser ? (int)$linkedUser['user_id'] : null;
 
-            if ($chk->num_rows > 0) {
-                $err = "Unable to add counsellor (email already exists).";
+            if ($cid > 0) {
+                $stmt = $conn->prepare(
+                    "UPDATE counsellors
+                     SET user_id = ?, full_name = ?, email = ?, specialty = ?, room_location = ?, is_available = ?
+                     WHERE counsellor_id = ?"
+                );
+                $stmt->bind_param("issssii", $linkedUserId, $fullName, $email, $specialty, $room, $avail, $cid);
+                $stmt->execute();
+                $stmt->close();
+                $msg = "Profil kaunselor berjaya dikemas kini.";
             } else {
-                $randomPassword = generateRandomStaffPassword(12);
-                $hashed = password_hash($randomPassword, PASSWORD_DEFAULT);
-                $role = 'counsellor';
-                $status = 'Active';
-                $uStmt = $conn->prepare("INSERT INTO users (full_name, email, password, role, status) VALUES (?, ?, ?, ?, ?)");
-                $uStmt->bind_param("sssss", $fullName, $email, $hashed, $role, $status);
-                if ($uStmt->execute()) {
-                    $newUserId = (int)$uStmt->insert_id;
-                    $cStmt = $conn->prepare("INSERT INTO counsellors (user_id, full_name, email, specialty, room_location, is_available) VALUES (?, ?, ?, ?, ?, 1)");
-                    $cStmt->bind_param("issss", $newUserId, $fullName, $email, $specialty, $room);
-                    $cStmt->execute();
-                    $cStmt->close();
-                    $msg = "Counsellor account created successfully.";
-                    $generatedPass = $randomPassword;
-                    $createdEmail = $email;
-                } else {
-                    $err = "Unable to add counsellor.";
-                }
-                $uStmt->close();
+                $stmt = $conn->prepare(
+                    "INSERT INTO counsellors (user_id, full_name, email, specialty, room_location, is_available)
+                     VALUES (?, ?, ?, ?, ?, ?)"
+                );
+                $stmt->bind_param("issssi", $linkedUserId, $fullName, $email, $specialty, $room, $avail);
+                $stmt->execute();
+                $stmt->close();
+                $msg = $linkedUserId
+                    ? "Profil kaunselor ditambah dan dipautkan ke akaun pengguna sedia ada."
+                    : "Profil kaunselor ditambah. Akaun log masuk akan aktif sebaik kaunselor mendaftar/diaktifkan di sistem.";
             }
-            $chk->close();
         }
     } elseif ($action === 'toggle') {
         $cid = (int)($_POST['counsellor_id'] ?? 0);
         $avail = (int)($_POST['is_available'] ?? 1);
-        $tStmt = $conn->prepare("UPDATE counsellors SET is_available = ? WHERE counsellor_id = ?");
-        $tStmt->bind_param("ii", $avail, $cid);
-        $tStmt->execute();
-        $tStmt->close();
-        $msg = "Counsellor availability updated.";
+        if ($cid > 0) {
+            $tStmt = $conn->prepare("UPDATE counsellors SET is_available = ? WHERE counsellor_id = ?");
+            $tStmt->bind_param("ii", $avail, $cid);
+            $tStmt->execute();
+            $tStmt->close();
+            $msg = "Status ketersediaan kaunselor dikemas kini.";
+        }
     }
 }
 
-$counsellors = [];
-$res = $conn->query("SELECT counsellor_id, full_name, email, specialty, room_location, is_available FROM counsellors ORDER BY counsellor_id ASC");
-while ($r = $res->fetch_assoc()) {
-    $counsellors[] = $r;
+$search = trim($_GET['q'] ?? '');
+if ($search !== '') {
+    $like = '%' . $search . '%';
+    $qStmt = $conn->prepare(
+        "SELECT c.counsellor_id, c.user_id, c.full_name, c.email, c.specialty, c.room_location, c.is_available
+         FROM counsellors c
+         WHERE c.full_name LIKE ? OR c.email LIKE ? OR c.specialty LIKE ?
+         ORDER BY c.counsellor_id ASC"
+    );
+    $qStmt->bind_param("sss", $like, $like, $like);
+    $qStmt->execute();
+    $res = $qStmt->get_result();
+    $counsellors = $res->fetch_all(MYSQLI_ASSOC);
+    $qStmt->close();
+} else {
+    $counsellors = $conn->query(
+        "SELECT counsellor_id, user_id, full_name, email, specialty, room_location, is_available
+         FROM counsellors ORDER BY counsellor_id ASC"
+    )->fetch_all(MYSQLI_ASSOC);
 }
 $conn->close();
 
@@ -103,67 +112,68 @@ $aNav = [
 renderStaffHeader("Admin Portal", "Manage Counsellors", "counsellors.php", $userName, $aNav, "03");
 ?>
 <style>
-    .add-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 10px; }
-    .add-grid input { padding: 10px 12px; border: 1px solid #c6d9e7; border-radius: 9px; font-size: 13px; }
-    .btn-primary { background: #285d82; color: white; border: none; padding: 11px 20px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .cred-box {
-        background: #f0f8ff; border: 1px solid #b8d8ee; border-radius: 12px; padding: 14px 18px;
-        margin-bottom: 18px; font-size: 13px; color: #214a68; line-height: 1.7;
-    }
-    .cred-box code {
-        background: #ffffff; border: 1px solid #cfe2ef; padding: 3px 8px; border-radius: 6px;
-        font-size: 14px; font-weight: 700; color: #163c57;
-    }
-    @media (max-width: 900px) { .add-grid { grid-template-columns: 1fr; } }
+    .grid-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+    .grid-form input { padding: 10px 12px; border: 1px solid #c6d9e7; border-radius: 9px; font-size: 13px; }
+    .toolbar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .toolbar input { padding: 9px 13px; border: 1px solid #c6d9e7; border-radius: 9px; font-size: 13px; min-width: 260px; }
+    .btn-primary { background: #285d82; color: white; border: none; padding: 10px 18px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-light { background: #edf6fc; color: #285d82; border: none; padding: 6px 11px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+    @media (max-width: 900px) { .grid-form { grid-template-columns: 1fr; } }
 </style>
 
 <h1 class="page-title">Manage Counsellors</h1>
-<p class="page-description">Add new campus counsellors with a unique randomly generated password and manage booking availability.</p>
+<p class="page-description">Daftar dan kemas kini direktori kaunselor menggunakan e-mel rasmi UTeM sedia ada.</p>
 
 <?php if ($msg !== ""): ?><div class="msg-ok"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
 <?php if ($err !== ""): ?><div class="msg-err"><?php echo htmlspecialchars($err); ?></div><?php endif; ?>
 
-<?php if ($generatedPass !== ""): ?>
-    <div class="cred-box">
-        <strong>Temporary Login Credentials Generated (Share securely with the new counsellor):</strong><br>
-        Email: <code><?php echo htmlspecialchars($createdEmail); ?></code> &nbsp;|&nbsp;
-        Generated Password: <code id="genPassText"><?php echo htmlspecialchars($generatedPass); ?></code>
-        <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('genPassText').textContent); this.textContent='Copied!';"
-                style="margin-left:8px; background:#285d82; color:white; border:none; padding:4px 10px; border-radius:6px; font-size:12px; cursor:pointer;">Copy</button><br>
-        <span style="font-size:12px; color:#557288;">The counsellor can change this password anytime in their <strong>Account & Password</strong> settings.</span>
-    </div>
-<?php endif; ?>
-
 <div class="card">
-    <h2>Add New Counsellor</h2>
+    <h2><?php echo $editRow ? 'Edit Profil Kaunselor' : 'Daftar Profil Kaunselor'; ?></h2>
     <form method="POST" action="counsellors.php">
-        <input type="hidden" name="action" value="add">
-        <div class="add-grid">
-            <input type="text" name="full_name" placeholder="Full Name (e.g. Dr. Hana)" required>
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="counsellor_id" value="<?php echo (int)($editRow['counsellor_id'] ?? 0); ?>">
+        <div class="grid-form">
+            <input type="text" name="full_name" value="<?php echo htmlspecialchars($editRow['full_name'] ?? ''); ?>" placeholder="Nama Penuh (cth. Dr. Hana)" required>
             <input type="email" name="email"
-                   pattern="^[a-zA-Z0-9._%+-]+@mindcare\.edu\.my$"
-                   title="Counsellor email must end with @mindcare.edu.my"
-                   placeholder="Email (e.g. hana@mindcare.edu.my)" required>
-            <input type="text" name="specialty" placeholder="Specialty (e.g. Academic Stress)" required>
-            <input type="text" name="room_location" placeholder="Room Location (e.g. Room 204)">
+                   value="<?php echo htmlspecialchars($editRow['email'] ?? ''); ?>"
+                   pattern="^[a-zA-Z0-9._%+-]+@utem\.edu\.my$"
+                   title="E-mel rasmi staf mesti berakhir dengan @utem.edu.my"
+                   placeholder="E-mel UTeM sedia ada (@utem.edu.my)" required>
+            <input type="text" name="specialty" value="<?php echo htmlspecialchars($editRow['specialty'] ?? ''); ?>" placeholder="Kepakaran (cth. Academic Stress)" required>
+            <input type="text" name="room_location" value="<?php echo htmlspecialchars($editRow['room_location'] ?? ''); ?>" placeholder="Lokasi Bilik (cth. Bilik 204)">
         </div>
-        <p style="font-size:12px; color:#6d8497; margin-bottom:12px;">Official domain required: <strong>@mindcare.edu.my</strong> • A unique random strong password will be generated automatically.</p>
-        <button type="submit" class="btn-primary">+ Add Counsellor & Generate Random Password</button>
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+            <label style="font-size:13px; display:flex; align-items:center; gap:8px;">
+                <input type="checkbox" name="is_available" value="1" <?php echo (!isset($editRow['is_available']) || (int)$editRow['is_available'] === 1) ? 'checked' : ''; ?>>
+                Tersedia untuk tempahan pelajar
+            </label>
+            <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn-primary"><?php echo $editRow ? 'Simpan Perubahan' : '+ Simpan Direktori'; ?></button>
+                <?php if ($editRow): ?><a href="counsellors.php" class="btn-light" style="padding:10px 14px;">Batal</a><?php endif; ?>
+            </div>
+        </div>
     </form>
 </div>
 
 <div class="card">
-    <h2>Counsellor Directory</h2>
+    <div class="toolbar">
+        <h2 style="margin-bottom:0;">Direktori Kaunselor</h2>
+        <form method="GET" action="counsellors.php" style="display:flex; gap:8px;">
+            <input type="text" name="q" value="<?php echo htmlspecialchars($search); ?>" placeholder="Cari nama, e-mel, atau kepakaran...">
+            <button type="submit" class="btn-primary">Cari</button>
+        </form>
+    </div>
     <div style="overflow-x:auto;">
         <table>
             <thead>
                 <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Specialty</th>
-                    <th>Location</th>
-                    <th>Availability</th>
-                    <th>Action</th>
+                    <th>Nama</th>
+                    <th>E-mel UTeM</th>
+                    <th>Kepakaran</th>
+                    <th>Lokasi</th>
+                    <th>Akaun</th>
+                    <th>Ketersediaan</th>
+                    <th>Tindakan</th>
                 </tr>
             </thead>
             <tbody>
@@ -173,15 +183,15 @@ renderStaffHeader("Admin Portal", "Manage Counsellors", "counsellors.php", $user
                         <td><?php echo htmlspecialchars($c['email']); ?></td>
                         <td><?php echo htmlspecialchars($c['specialty']); ?></td>
                         <td><?php echo htmlspecialchars($c['room_location'] ?: '—'); ?></td>
+                        <td><span class="badge <?php echo $c['user_id'] ? 'badge-Active' : 'badge-Pending'; ?>"><?php echo $c['user_id'] ? 'Dipautkan' : 'Belum Dipaut'; ?></span></td>
                         <td><span class="badge <?php echo $c['is_available'] ? 'badge-Active' : 'badge-Inactive'; ?>"><?php echo $c['is_available'] ? 'Available' : 'Unavailable'; ?></span></td>
-                        <td>
+                        <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <a href="counsellors.php?edit=<?php echo (int)$c['counsellor_id']; ?>" class="btn-light">Edit</a>
                             <form method="POST" action="counsellors.php" style="display:inline;">
                                 <input type="hidden" name="action" value="toggle">
                                 <input type="hidden" name="counsellor_id" value="<?php echo (int)$c['counsellor_id']; ?>">
                                 <input type="hidden" name="is_available" value="<?php echo $c['is_available'] ? 0 : 1; ?>">
-                                <button type="submit" style="background:#edf6fc;color:#285d82;border:none;padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">
-                                    Toggle Status
-                                </button>
+                                <button type="submit" class="btn-light">Toggle</button>
                             </form>
                         </td>
                     </tr>

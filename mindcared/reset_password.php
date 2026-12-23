@@ -3,60 +3,75 @@ session_start();
 require_once "db.php";
 require_once "auth.php";
 
-$token = trim($_GET['token'] ?? ($_POST['token'] ?? ''));
-$email = trim(strtolower($_POST['email'] ?? ''));
-$code = trim($_POST['reset_code'] ?? '');
+$token = trim($_GET["token"] ?? $_POST["token"] ?? "");
+$email = trim($_POST["email"] ?? "");
+$code = trim($_POST["reset_code"] ?? "");
 $error = "";
 $success = "";
+$validToken = false;
+
+if ($token !== "") {
+    $tStmt = $conn->prepare("SELECT id FROM password_resets WHERE token = ? AND is_used = 0 AND expires_at > NOW() LIMIT 1");
+    $tStmt->bind_param("s", $token);
+    $tStmt->execute();
+    if ($tStmt->get_result()->fetch_assoc()) {
+        $validToken = true;
+    } else {
+        $error = "This reset link is invalid or has expired. Please request a new one.";
+        $token = "";
+    }
+    $tStmt->close();
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $newPass = $_POST['new_password'] ?? '';
-    $confirmPass = $_POST['confirm_password'] ?? '';
+    $newPass = $_POST["new_password"] ?? "";
+    $confirmPass = $_POST["confirm_password"] ?? "";
 
-    if (($pErr = validateStrongPassword($newPass)) !== "") {
-        $error = $pErr;
-    } elseif ($newPass !== $confirmPass) {
-        $error = "Passwords do not match.";
+    $resetRow = null;
+
+    if ($token !== "") {
+        $stmt = $conn->prepare("SELECT id, user_id FROM password_resets WHERE token = ? AND is_used = 0 AND expires_at > NOW() LIMIT 1");
+        $stmt->bind_param("s", $token);
+        $stmt->execute();
+        $resetRow = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
     } else {
-        $row = null;
-        if ($token !== '') {
-            $stmt = $conn->prepare("SELECT id, user_id, expires_at FROM password_resets WHERE token = ? AND is_used = 0 LIMIT 1");
-            $stmt->bind_param("s", $token);
-            $stmt->execute();
-            $row = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-        } elseif ($email !== '' && $code !== '') {
-            $stmt = $conn->prepare("SELECT id, user_id, expires_at FROM password_resets WHERE email = ? AND reset_code = ? AND is_used = 0 ORDER BY id DESC LIMIT 1");
+        if ($email === "" || $code === "") {
+            $error = "Please enter your email address and the 6-digit reset code.";
+        } else {
+            $stmt = $conn->prepare("SELECT id, user_id FROM password_resets WHERE email = ? AND reset_code = ? AND is_used = 0 AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
             $stmt->bind_param("ss", $email, $code);
             $stmt->execute();
-            $row = $stmt->get_result()->fetch_assoc();
+            $resetRow = $stmt->get_result()->fetch_assoc();
             $stmt->close();
-        } else {
-            $error = "Missing reset token or email/code.";
         }
+    }
 
-        if ($error === "") {
-            if (!$row) {
-                $error = "Invalid reset link or code.";
-            } elseif (strtotime($row['expires_at']) < time()) {
-                $error = "This reset link or code has expired. Please request a new one.";
-            } else {
-                $uid = (int)$row['user_id'];
-                $rid = (int)$row['id'];
-                $hashed = password_hash($newPass, PASSWORD_DEFAULT);
+    if ($error === "") {
+        if (!$resetRow) {
+            $error = "Invalid or expired reset link/code. Please request a new password reset.";
+        } elseif (($pErr = validateStrongPassword($newPass)) !== "") {
+            $error = $pErr;
+        } elseif ($newPass !== $confirmPass) {
+            $error = "Passwords do not match.";
+        } else {
+            $hashed = password_hash($newPass, PASSWORD_DEFAULT);
+            $userId = (int)$resetRow['user_id'];
+            $resetId = (int)$resetRow['id'];
 
-                $u = $conn->prepare("UPDATE users SET password = ? WHERE user_id = ?");
-                $u->bind_param("si", $hashed, $uid);
-                $u->execute();
-                $u->close();
+            $uStmt = $conn->prepare("UPDATE users SET password = ? WHERE user_id = ?");
+            $uStmt->bind_param("si", $hashed, $userId);
+            $uStmt->execute();
+            $uStmt->close();
 
-                $m = $conn->prepare("UPDATE password_resets SET is_used = 1 WHERE id = ?");
-                $m->bind_param("i", $rid);
-                $m->execute();
-                $m->close();
+            $mStmt = $conn->prepare("UPDATE password_resets SET is_used = 1 WHERE id = ? OR user_id = ?");
+            $mStmt->bind_param("ii", $resetId, $userId);
+            $mStmt->execute();
+            $mStmt->close();
 
-                $success = "Your password has been reset successfully. You can now sign in with your new password.";
-            }
+            $success = "Your password has been reset successfully. You can now sign in with your new password.";
+            $validToken = false;
+            $token = "";
         }
     }
 }
@@ -64,54 +79,124 @@ $conn->close();
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MindCare | Reset Password</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
-        body { min-height: 100vh; color: #263d50; background: linear-gradient(rgba(231, 243, 252, 0.55), rgba(231, 243, 252, 0.7)), url("gambar/login.png") center / cover no-repeat fixed; display:flex; align-items:center; justify-content:center; padding:20px; }
-        .box { width:100%; max-width:450px; background:rgba(255,255,255,0.9); border:1px solid #fff; border-radius:20px; padding:34px 30px; box-shadow:0 15px 40px rgba(40,80,110,0.14); backdrop-filter:blur(20px); }
-        h1 { color:#234e6e; font-size:25px; margin-bottom:8px; }
-        p.sub { font-size:13px; color:#526c80; margin-bottom:20px; line-height:1.6; }
-        .msg-ok { background:#eafaf1; color:#1e7e34; border:1px solid #c3e6cb; padding:12px 14px; border-radius:9px; font-size:13px; margin-bottom:16px; }
-        .msg-err { background:#fff0f0; color:#c0392b; border:1px solid #f1caca; padding:12px 14px; border-radius:9px; font-size:13px; margin-bottom:16px; }
-        label { display:block; font-size:13px; font-weight:700; margin-bottom:7px; color:#263d50; }
-        input { width:100%; height:44px; padding:10px 14px; border:1px solid #b9ccda; border-radius:9px; font-size:14px; margin-bottom:14px; }
-        .btn { width:100%; height:46px; background:linear-gradient(135deg,#285d82,#5596bd); color:#fff; border:none; border-radius:10px; font-weight:700; font-size:14px; cursor:pointer; }
-        .back { display:block; text-align:center; margin-top:18px; font-size:13px; color:#285d82; text-decoration:none; font-weight:600; }
+        body {
+            min-height: 100vh; color: #263d50;
+            background: linear-gradient(rgba(231, 243, 252, 0.52), rgba(231, 243, 252, 0.65)),
+                url("gambar/login.png") center / cover no-repeat fixed;
+        }
+        header {
+            width: 100%; min-height: 88px; padding: 12px 7%; display: flex; align-items: center;
+            justify-content: space-between; gap: 20px; background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(20px) saturate(180%); border-bottom: 1px solid rgba(255, 255, 255, 0.85);
+            position: sticky; top: 0; z-index: 10;
+        }
+        .logo-link img { width: 175px; max-height: 62px; object-fit: contain; display: block; }
+        nav { display: flex; align-items: center; gap: 22px; }
+        nav a { color: #38566c; text-decoration: none; font-size: 14px; font-weight: 600; }
+        nav .signup-link {
+            background: linear-gradient(135deg, #285d82, #5596bd); color: white;
+            padding: 10px 22px; border-radius: 30px;
+        }
+        .container {
+            min-height: calc(100vh - 88px); display: flex; justify-content: center;
+            align-items: center; padding: 45px 20px;
+        }
+        .box {
+            width: 100%; max-width: 440px; background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.92); border-radius: 22px; padding: 34px 30px;
+            box-shadow: 0 15px 40px rgba(40, 80, 110, 0.14); backdrop-filter: blur(22px);
+        }
+        h1 { color: #234e6e; font-size: 26px; margin-bottom: 8px; }
+        .subtitle { font-size: 14px; color: #526c80; margin-bottom: 22px; line-height: 1.6; }
+        .msg-ok {
+            background: #eafaf1; color: #1e7e34; border: 1px solid #c3e6cb;
+            padding: 12px 14px; border-radius: 9px; font-size: 13px; margin-bottom: 18px; line-height: 1.5;
+        }
+        .msg-err {
+            background: rgba(255, 240, 240, 0.95); color: #c0392b; border: 1px solid #f1caca;
+            padding: 12px 14px; border-radius: 9px; font-size: 13px; margin-bottom: 18px;
+        }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: #263d50; }
+        input {
+            width: 100%; height: 45px; padding: 10px 14px; background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(140, 175, 200, 0.85); border-radius: 9px; font-size: 14px;
+        }
+        input:focus { outline: none; border-color: #285d82; box-shadow: 0 0 0 3px rgba(40, 93, 130, 0.14); }
+        .submit-btn {
+            width: 100%; height: 46px; background: linear-gradient(135deg, #285d82, #5596bd);
+            color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px;
+        }
+        .submit-btn:hover { background: #173e5c; }
+        .links { margin-top: 20px; font-size: 13px; text-align: center; color: #38566c; }
+        .links a { color: #20577e; font-weight: 700; text-decoration: none; }
+        .links a:hover { text-decoration: underline; }
     </style>
 </head>
-<body>
-<div class="box">
-    <h1>Set New Password</h1>
-    <p class="sub">Choose a strong new password for your MindCare account.</p>
 
-    <?php if ($success !== ""): ?>
-        <div class="msg-ok"><?php echo htmlspecialchars($success); ?></div>
-        <a href="login.php" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;">Go to Sign In →</a>
-    <?php else: ?>
-        <?php if ($error !== ""): ?><div class="msg-err"><?php echo htmlspecialchars($error); ?></div><?php endif; ?>
-        <form method="POST" action="reset_password.php">
-            <?php if ($token !== ''): ?>
-                <input type="hidden" name="token" value="<?php echo htmlspecialchars($token); ?>">
-            <?php else: ?>
-                <label for="email">UTeM Email</label>
-                <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($email); ?>" placeholder="Your registered UTeM email" required>
-                <label for="reset_code">6-Digit Reset Code</label>
-                <input type="text" id="reset_code" name="reset_code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+<body>
+    <header>
+        <a href="index.php" class="logo-link"><img src="gambar/logo.png" alt="MindCare Wellbeing System"></a>
+        <nav>
+            <a href="index.php">Home</a>
+            <a href="login.php">Sign In</a>
+            <a href="signup.php" class="signup-link">Sign Up</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="box">
+            <h1>Reset Password</h1>
+            <p class="subtitle">
+                <?php echo $validToken ? "Create a strong new password for your account." : "Enter your email, 6-digit code, and your new password."; ?>
+            </p>
+
+            <?php if ($error !== ""): ?>
+                <div class="msg-err"><?php echo htmlspecialchars($error); ?></div>
             <?php endif; ?>
 
-            <label for="new_password">New Password</label>
-            <input type="password" id="new_password" name="new_password" minlength="8" placeholder="Min 8 chars, upper, lower, number, symbol" required>
+            <?php if ($success !== ""): ?>
+                <div class="msg-ok"><?php echo htmlspecialchars($success); ?></div>
+                <p class="links"><a href="login.php">Go to Sign In →</a></p>
+            <?php else: ?>
+                <form method="POST" action="reset_password.php">
+                    <?php if ($validToken): ?>
+                        <input type="hidden" name="token" value="<?php echo htmlspecialchars($token); ?>">
+                    <?php else: ?>
+                        <div class="form-group">
+                            <label for="email">Institutional Email</label>
+                            <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($email); ?>" placeholder="Enter your @utem.edu.my email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="reset_code">6-Digit Reset Code</label>
+                            <input type="text" id="reset_code" name="reset_code" value="<?php echo htmlspecialchars($code); ?>" placeholder="e.g. 123456" maxlength="6" required>
+                        </div>
+                    <?php endif; ?>
 
-            <label for="confirm_password">Confirm New Password</label>
-            <input type="password" id="confirm_password" name="confirm_password" minlength="8" placeholder="Re-enter new password" required>
+                    <div class="form-group">
+                        <label for="new_password">New Password</label>
+                        <input type="password" id="new_password" name="new_password" placeholder="Min. 8 chars (A-Z, a-z, 0-9, symbol)" minlength="8" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="confirm_password">Confirm New Password</label>
+                        <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter your new password" minlength="8" required>
+                    </div>
+                    <button type="submit" class="submit-btn">Update Password →</button>
+                </form>
 
-            <button type="submit" class="btn">Update Password →</button>
-        </form>
-        <a href="login.php" class="back">← Back to Sign In</a>
-    <?php endif; ?>
-</div>
+                <div class="links">
+                    Need a new code? <a href="forgot_password.php">Forgot Password</a>
+                </div>
+            <?php endif; ?>
+        </div>
+    </main>
 </body>
+
 </html>

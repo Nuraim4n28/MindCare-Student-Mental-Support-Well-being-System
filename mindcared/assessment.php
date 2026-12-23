@@ -89,6 +89,13 @@ $questions = [
 ];
 $labels = [0 => "Not at all", 1 => "Rarely", 2 => "Sometimes", 3 => "Often", 4 => "Very often"];
 
+$parts = [
+    1  => "Part 1: Academic Stress",
+    6  => "Part 2: Emotional Wellbeing",
+    11 => "Part 3: Sleep and Physical Wellbeing",
+    16 => "Part 4: Social and Daily Life"
+];
+
 renderStudentHeader("Self-Assessment", "assessment.php", $studentName, "05");
 ?>
 <style>
@@ -110,6 +117,11 @@ renderStudentHeader("Self-Assessment", "assessment.php", $studentName, "05");
         background: #fff0f0; color: #c0392b; border: 1px solid #f1caca;
         padding: 12px 15px; border-radius: 10px; font-size: 13px; margin-bottom: 18px;
     }
+    .part-title {
+        font-size: 16px; color: #285d82; margin: 22px 0 12px; padding: 10px 14px;
+        background: #edf6fc; border-left: 4px solid #285d82; border-radius: 0 10px 10px 0;
+    }
+    .part-title:first-of-type { margin-top: 0; }
     .question {
         background: #f8fbfe; border: 1px solid #e5eff7; border-radius: 14px;
         padding: 18px 20px; margin-bottom: 16px; transition: .2s;
@@ -194,6 +206,9 @@ renderStudentHeader("Self-Assessment", "assessment.php", $studentName, "05");
         <?php else: ?>
             <form method="POST" action="assessment.php" id="assessmentForm">
                 <?php foreach ($questions as $num => $text): ?>
+                    <?php if (isset($parts[$num])): ?>
+                        <h3 class="part-title"><?php echo htmlspecialchars($parts[$num]); ?></h3>
+                    <?php endif; ?>
                     <div class="question">
                         <h3><?php echo $num . ". " . htmlspecialchars($text); ?></h3>
                         <div class="options">

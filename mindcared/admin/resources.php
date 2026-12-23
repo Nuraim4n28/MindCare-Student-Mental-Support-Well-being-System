@@ -9,31 +9,72 @@ $userName = $_SESSION['mindcareName'] ?? 'Admin';
 $msg = "";
 $err = "";
 
+function isValidHttpUrl(string $url): bool {
+    $parts = parse_url($url);
+    if (!$parts || empty($parts['scheme']) || empty($parts['host'])) {
+        return false;
+    }
+    return in_array(strtolower($parts['scheme']), ['http', 'https'], true);
+}
+
+$editResource = null;
+if (isset($_GET['edit'])) {
+    $editId = (int)$_GET['edit'];
+    if ($editId > 0) {
+        $eStmt = $conn->prepare("SELECT resource_id, category, title, description, resource_link FROM resources WHERE resource_id = ? LIMIT 1");
+        $eStmt->bind_param("i", $editId);
+        $eStmt->execute();
+        $editResource = $eStmt->get_result()->fetch_assoc();
+        $eStmt->close();
+    }
+}
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = $_POST['action'] ?? '';
-    if ($action === 'add') {
+    if ($action === 'save') {
+        $rid = (int)($_POST['resource_id'] ?? 0);
         $cat = trim($_POST['category'] ?? '');
         $title = trim($_POST['title'] ?? '');
         $desc = trim($_POST['description'] ?? '');
         $link = trim($_POST['resource_link'] ?? '');
-        if ($cat === '' || $title === '' || $link === '') {
-            $err = "Category, title, and link are required.";
+
+        if ($cat === '' || $title === '' || $link === '' || $desc === '') {
+            $err = "Category, title, link, and description are required.";
+        } elseif (!isValidHttpUrl($link)) {
+            $err = "Resource link must be a valid http:// or https:// URL.";
         } else {
-            $stmt = $conn->prepare("INSERT INTO resources (category, title, description, resource_link) VALUES (?, ?, ?, ?)");
-            $stmt->bind_param("ssss", $cat, $title, $desc, $link);
-            if ($stmt->execute()) {
-                $msg = "Wellness resource published.";
+            if ($rid > 0) {
+                $stmt = $conn->prepare("UPDATE resources SET category = ?, title = ?, description = ?, resource_link = ? WHERE resource_id = ?");
+                $stmt->bind_param("ssssi", $cat, $title, $desc, $link, $rid);
+                if ($stmt->execute()) {
+                    $msg = "Wellness resource updated.";
+                    $editResource = null;
+                } else {
+                    $err = "Unable to update resource.";
+                }
+                $stmt->close();
+            } else {
+                $stmt = $conn->prepare("INSERT INTO resources (category, title, description, resource_link) VALUES (?, ?, ?, ?)");
+                $stmt->bind_param("ssss", $cat, $title, $desc, $link);
+                if ($stmt->execute()) {
+                    $msg = "Wellness resource published.";
+                } else {
+                    $err = "Unable to publish resource.";
+                }
+                $stmt->close();
             }
-            $stmt->close();
         }
     } elseif ($action === 'delete') {
         $rid = (int)($_POST['resource_id'] ?? 0);
         if ($rid > 0) {
             $del = $conn->prepare("DELETE FROM resources WHERE resource_id = ?");
             $del->bind_param("i", $rid);
-            $del->execute();
+            if ($del->execute()) {
+                $msg = "Resource removed.";
+            } else {
+                $err = "Unable to remove resource.";
+            }
             $del->close();
-            $msg = "Resource removed.";
         }
     }
 }
@@ -58,6 +99,9 @@ renderStaffHeader("Admin Portal", "Wellness Resources", "resources.php", $userNa
     .res-form { display: grid; grid-template-columns: 1fr 1.5fr 1.5fr; gap: 12px; margin-bottom: 12px; }
     .res-form input { padding: 10px 12px; border: 1px solid #c6d9e7; border-radius: 9px; font-size: 13px; }
     .btn-primary { background: #285d82; color: white; border: none; padding: 11px 20px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-cancel { background: #edf6fc; color: #285d82; text-decoration: none; padding: 11px 16px; border-radius: 9px; font-size: 13px; font-weight: 700; display: inline-block; }
+    .action-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .btn-edit { background: #edf6fc; color: #285d82; text-decoration: none; padding: 6px 11px; border-radius: 7px; font-size: 12px; font-weight: 700; display: inline-block; }
     @media (max-width: 900px) { .res-form { grid-template-columns: 1fr; } }
 </style>
 
@@ -68,18 +112,24 @@ renderStaffHeader("Admin Portal", "Wellness Resources", "resources.php", $userNa
 <?php if ($err !== ""): ?><div class="msg-err"><?php echo htmlspecialchars($err); ?></div><?php endif; ?>
 
 <div class="card">
-    <h2>Add New Resource</h2>
-    <form method="POST" action="resources.php">
-        <input type="hidden" name="action" value="add">
+    <h2><?php echo $editResource ? 'Edit Resource' : 'Add New Resource'; ?></h2>
+    <form method="POST" action="resources.php<?php echo $editResource ? '?edit=' . (int)$editResource['resource_id'] : ''; ?>">
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="resource_id" value="<?php echo (int)($editResource['resource_id'] ?? 0); ?>">
         <div class="res-form">
-            <input type="text" name="category" placeholder="Category (e.g. Stress Relief)" required>
-            <input type="text" name="title" placeholder="Resource Title" required>
-            <input type="url" name="resource_link" placeholder="https://..." required>
+            <input type="text" name="category" value="<?php echo htmlspecialchars($editResource['category'] ?? ''); ?>" placeholder="Category (e.g. Stress Relief)" required>
+            <input type="text" name="title" value="<?php echo htmlspecialchars($editResource['title'] ?? ''); ?>" placeholder="Resource Title" required>
+            <input type="url" name="resource_link" value="<?php echo htmlspecialchars($editResource['resource_link'] ?? ''); ?>" placeholder="https://..." required>
         </div>
         <div style="margin-bottom:12px;">
-            <input type="text" name="description" placeholder="Short summary for students..." style="width:100%;padding:10px 12px;border:1px solid #c6d9e7;border-radius:9px;font-size:13px;" required>
+            <input type="text" name="description" value="<?php echo htmlspecialchars($editResource['description'] ?? ''); ?>" placeholder="Short summary for students..." style="width:100%;padding:10px 12px;border:1px solid #c6d9e7;border-radius:9px;font-size:13px;" required>
         </div>
-        <button type="submit" class="btn-primary">+ Publish Resource</button>
+        <div class="action-group">
+            <button type="submit" class="btn-primary"><?php echo $editResource ? 'Save Changes' : '+ Publish Resource'; ?></button>
+            <?php if ($editResource): ?>
+                <a href="resources.php" class="btn-cancel">Cancel</a>
+            <?php endif; ?>
+        </div>
     </form>
 </div>
 
@@ -102,13 +152,16 @@ renderStaffHeader("Admin Portal", "Wellness Resources", "resources.php", $userNa
                         <td><span class="badge badge-Completed"><?php echo htmlspecialchars($r['category']); ?></span></td>
                         <td><strong><?php echo htmlspecialchars($r['title']); ?></strong></td>
                         <td><?php echo htmlspecialchars($r['description']); ?></td>
-                        <td><a href="<?php echo htmlspecialchars($r['resource_link']); ?>" target="_blank" style="color:#285d82;font-weight:700;">Open ↗</a></td>
+                        <td><a href="<?php echo htmlspecialchars($r['resource_link']); ?>" target="_blank" rel="noopener noreferrer" style="color:#285d82;font-weight:700;">Open ↗</a></td>
                         <td>
-                            <form method="POST" action="resources.php" onsubmit="return confirm('Delete this resource?');">
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="resource_id" value="<?php echo (int)$r['resource_id']; ?>">
-                                <button type="submit" style="background:#fdecea;color:#c0392b;border:none;padding:6px 11px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">Delete</button>
-                            </form>
+                            <div class="action-group">
+                                <a href="resources.php?edit=<?php echo (int)$r['resource_id']; ?>" class="btn-edit">Edit</a>
+                                <form method="POST" action="resources.php" onsubmit="return confirm('Delete this resource?');">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="resource_id" value="<?php echo (int)$r['resource_id']; ?>">
+                                    <button type="submit" style="background:#fdecea;color:#c0392b;border:none;padding:6px 11px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">Delete</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

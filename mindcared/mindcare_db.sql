@@ -1,9 +1,10 @@
 -- MindCare UTeM Email & Password Reset Database Update
 USE mindcare_db;
 
--- 1. Add email_verified column to users table
+-- 1. Add email_verified and avatar_path columns to users table
 ALTER TABLE users
-    ADD COLUMN IF NOT EXISTS email_verified TINYINT(1) NOT NULL DEFAULT 1 AFTER status;
+    ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 1 AFTER status,
+    ADD COLUMN avatar_path VARCHAR(255) NULL DEFAULT NULL AFTER email_verified;
 
 -- 2. Table for Sign Up 6-digit Email OTP Verification
 CREATE TABLE IF NOT EXISTS email_verifications (
