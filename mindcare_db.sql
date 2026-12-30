@@ -1,5 +1,5 @@
 
--- MindCare Wellbeing System Database Schema & Sample Data
+-- MindCare Wellbeing System Database Schema and Sample Data
 -- Import this file into: if0_43806559_mindcare
 
 SET FOREIGN_KEY_CHECKS = 0;
