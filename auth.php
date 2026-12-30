@@ -63,12 +63,12 @@ function validateOfficialEmail(string $email, string $role = 'student'): string 
     }
     $emailLower = strtolower($email);
     if ($role === 'student') {
-        if (!preg_match('/^[a-z0-9._%+-]+@student\.mindcare\.edu\.my$/', $emailLower)) {
-            return "Student email must use the official student domain: @student.mindcare.edu.my";
+        if (!preg_match('/^[a-z0-9._%+-]+@student\.utem\.edu\.my$/', $emailLower)) {
+            return "Student email must use the official UTeM student domain: @student.utem.edu.my";
         }
     } else {
-        if (!preg_match('/^[a-z0-9._%+-]+@mindcare\.edu\.my$/', $emailLower)) {
-            return "Staff email must use the official MindCare domain: @mindcare.edu.my";
+        if (!preg_match('/^[a-z0-9._%+-]+@utem\.edu\.my$/', $emailLower)) {
+            return "Staff email (Admin / Counsellor) must use the official UTeM domain: @utem.edu.my";
         }
     }
     return "";

@@ -4,6 +4,7 @@ require_once "auth.php";
 requireRole(['student'], "login.php");
 require_once "db.php";
 require_once "includes/student_layout.php";
+require_once "includes/upload_helper.php";
 
 $userId = (int) $_SESSION['user_id'];
 $success = "";
@@ -11,26 +12,66 @@ $error = "";
 $passSuccess = "";
 $passError = "";
 
+$stmt = $conn->prepare("SELECT full_name, email, phone, avatar_path, created_at FROM users WHERE user_id = ? LIMIT 1");
+$stmt->bind_param("i", $userId);
+$stmt->execute();
+$user = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = $_POST["action"] ?? "profile";
 
     if ($action === "profile") {
         $fullName = trim($_POST["full_name"] ?? "");
         $phone = trim($_POST["phone"] ?? "");
+        $avatarPath = $user['avatar_path'] ?? null;
 
         if ($fullName === "") {
             $error = "Full name cannot be empty.";
         } else {
-            $upd = $conn->prepare("UPDATE users SET full_name = ?, phone = ? WHERE user_id = ?");
-            $upd->bind_param("ssi", $fullName, $phone, $userId);
-            if ($upd->execute()) {
-                $_SESSION['mindcareName'] = $fullName;
-                $success = "Profile updated successfully.";
-            } else {
-                $error = "Unable to update profile.";
+            if (isset($_FILES['avatar']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $up = uploadUserAvatar($_FILES['avatar'], $userId, $avatarPath);
+                if (!$up['ok']) {
+                    $error = $up['error'];
+                } else {
+                    $avatarPath = $up['path'];
+                }
             }
-            $upd->close();
+
+            if ($error === "") {
+                $upd = $conn->prepare("UPDATE users SET full_name = ?, phone = ?, avatar_path = ? WHERE user_id = ?");
+                $upd->bind_param("sssi", $fullName, $phone, $avatarPath, $userId);
+                if ($upd->execute()) {
+                    $_SESSION['mindcareName'] = $fullName;
+                    $_SESSION['avatar_path'] = $avatarPath ?? '';
+                    $success = "Profile updated successfully.";
+                    $user['full_name'] = $fullName;
+                    $user['phone'] = $phone;
+                    $user['avatar_path'] = $avatarPath;
+                } else {
+                    $error = "Unable to update profile.";
+                }
+                $upd->close();
+            }
         }
+    } elseif ($action === "remove_avatar") {
+        $oldPath = $user['avatar_path'] ?? null;
+        if ($oldPath && strpos($oldPath, 'uploads/avatars/') === 0) {
+            $oldAbs = __DIR__ . '/' . $oldPath;
+            if (is_file($oldAbs)) {
+                @unlink($oldAbs);
+            }
+        }
+        $clr = $conn->prepare("UPDATE users SET avatar_path = NULL WHERE user_id = ?");
+        $clr->bind_param("i", $userId);
+        if ($clr->execute()) {
+            $_SESSION['avatar_path'] = '';
+            $success = "Profile photo removed.";
+            $user['avatar_path'] = null;
+        } else {
+            $error = "Unable to remove profile photo.";
+        }
+        $clr->close();
     } elseif ($action === "password") {
         $currentPass = $_POST["current_password"] ?? "";
         $newPass = $_POST["new_password"] ?? "";
@@ -63,18 +104,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 }
-
-$stmt = $conn->prepare("SELECT full_name, email, phone, created_at FROM users WHERE user_id = ?");
-$stmt->bind_param("i", $userId);
-$stmt->execute();
-$user = $stmt->get_result()->fetch_assoc();
-$stmt->close();
 $conn->close();
 
 $studentName = $user['full_name'] ?? 'Student';
 $initial = strtoupper(substr(trim($studentName) !== '' ? $studentName : 'S', 0, 1));
+$avatarUrl = (!empty($user['avatar_path']) && strpos($user['avatar_path'], 'uploads/avatars/') === 0)
+    ? $user['avatar_path']
+    : '';
 
-renderStudentHeader("My Profile", "profile.php", $studentName, "10");
+renderStudentHeader("My Profile", "profile.php", $studentName, "10", $avatarUrl);
 ?>
 <style>
     .profile-layout { display: grid; grid-template-columns: 300px 1fr; gap: 25px; align-items: start; }
@@ -94,22 +132,17 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10");
     .big-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .avatar-card h3 { color: #285d82; font-size: 18px; margin-bottom: 5px; }
     .avatar-card p { font-size: 12px; color: #7e95a8; margin-bottom: 16px; }
-    .photo-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-    .btn-photo {
-        background: #edf6fc; color: #285d82; border: none; padding: 9px 14px;
-        border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-    .btn-photo:hover { background: #285d82; color: white; }
-    .btn-remove { background: #fff0f0; color: #b45d65; }
+    .btn-remove { background: #fff0f0; color: #b45d65; border: none; padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .btn-remove:hover { background: #b45d65; color: white; }
     .msg-ok { background: #eafaf1; color: #1e7e34; border: 1px solid #c3e6cb; padding: 12px 15px; border-radius: 10px; font-size: 13px; margin-bottom: 18px; }
     .msg-err { background: #fff0f0; color: #c0392b; border: 1px solid #f1caca; padding: 12px 15px; border-radius: 10px; font-size: 13px; margin-bottom: 18px; }
     .form-group { margin-bottom: 18px; }
     label { display: block; font-size: 13px; font-weight: 700; color: #294c68; margin-bottom: 8px; }
-    input[type="text"], input[type="email"], input[type="password"] {
-        width: 100%; height: 44px; padding: 10px 14px; border: 1px solid #c6d9e7;
+    input[type="text"], input[type="email"], input[type="password"], input[type="file"] {
+        width: 100%; padding: 10px 14px; border: 1px solid #c6d9e7;
         border-radius: 10px; font-size: 14px; color: #294c68; background: #fbfdff;
     }
+    input[type="text"], input[type="email"], input[type="password"] { height: 44px; }
     input[readonly] { background: #f1f6fa; color: #7c92a4; cursor: not-allowed; }
     .btn-save {
         background: linear-gradient(120deg, #285d82, #5596bd); color: white; border: none;
@@ -130,14 +163,21 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10");
 
 <div class="profile-layout">
     <div class="card avatar-card">
-        <div class="big-avatar" id="bigAvatar"><?php echo htmlspecialchars($initial); ?></div>
+        <div class="big-avatar">
+            <?php if ($avatarUrl !== ''): ?>
+                <img src="<?php echo htmlspecialchars($avatarUrl); ?>" alt="Profile">
+            <?php else: ?>
+                <?php echo htmlspecialchars($initial); ?>
+            <?php endif; ?>
+        </div>
         <h3><?php echo htmlspecialchars($studentName); ?></h3>
         <p>Member since <?php echo htmlspecialchars(date("M Y", strtotime($user['created_at'] ?? 'now'))); ?></p>
-        <input type="file" id="avatarInput" accept="image/*" style="display:none;">
-        <div class="photo-btns">
-            <button type="button" class="btn-photo" onclick="document.getElementById('avatarInput').click()">Change Photo</button>
-            <button type="button" class="btn-photo btn-remove" onclick="removeAvatar()">Remove</button>
-        </div>
+        <?php if ($avatarUrl !== ''): ?>
+            <form method="POST" action="profile.php">
+                <input type="hidden" name="action" value="remove_avatar">
+                <button type="submit" class="btn-remove">Remove Photo</button>
+            </form>
+        <?php endif; ?>
     </div>
 
     <div>
@@ -146,7 +186,7 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10");
             <?php if ($success !== ""): ?><div class="msg-ok"><?php echo htmlspecialchars($success); ?></div><?php endif; ?>
             <?php if ($error !== ""): ?><div class="msg-err"><?php echo htmlspecialchars($error); ?></div><?php endif; ?>
 
-            <form method="POST" action="profile.php">
+            <form method="POST" action="profile.php" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="profile">
                 <div class="form-group">
                     <label for="full_name">Full Name</label>
@@ -159,6 +199,10 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10");
                 <div class="form-group">
                     <label for="phone">Phone Number</label>
                     <input type="text" id="phone" name="phone" value="<?php echo htmlspecialchars($user['phone'] ?? ''); ?>" placeholder="e.g. 012-3456789">
+                </div>
+                <div class="form-group">
+                    <label for="avatar">Profile Photo (JPG, PNG, WEBP — max 2MB)</label>
+                    <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp">
                 </div>
                 <button type="submit" class="btn-save">Save Changes</button>
             </form>
@@ -199,58 +243,6 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10");
 </div>
 
 <script>
-const bigAvatar = document.getElementById("bigAvatar");
-const defaultInitial = <?php echo json_encode($initial); ?>;
-const storageKey = "mindcareProfileImage_" + <?php echo json_encode((string)$userId); ?>;
-
-function renderBigAvatar() {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-        bigAvatar.innerHTML = "";
-        const img = document.createElement("img");
-        img.src = saved;
-        img.alt = "Profile";
-        bigAvatar.appendChild(img);
-    } else {
-        bigAvatar.textContent = defaultInitial;
-    }
-}
-renderBigAvatar();
-
-document.getElementById("avatarInput").addEventListener("change", function(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(ev) {
-        const img = new Image();
-        img.onload = function() {
-            const canvas = document.createElement("canvas");
-            const size = 240;
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext("2d");
-            const minSide = Math.min(img.width, img.height);
-            const sx = (img.width - minSide) / 2;
-            const sy = (img.height - minSide) / 2;
-            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-            const compressed = canvas.toDataURL("image/jpeg", 0.82);
-            localStorage.setItem(storageKey, compressed);
-            renderBigAvatar();
-            const headerAv = document.getElementById("headerAvatar");
-            if (headerAv) headerAv.innerHTML = '<img src="' + compressed + '" alt="Profile">';
-        };
-        img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-});
-
-function removeAvatar() {
-    localStorage.removeItem(storageKey);
-    renderBigAvatar();
-    const headerAv = document.getElementById("headerAvatar");
-    if (headerAv) headerAv.textContent = defaultInitial;
-}
-
 const passInput = document.getElementById("new_password");
 const strengthBar = document.getElementById("strengthBar");
 const strengthLabel = document.getElementById("strengthLabel");

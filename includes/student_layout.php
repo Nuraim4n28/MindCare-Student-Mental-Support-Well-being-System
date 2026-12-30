@@ -1,9 +1,12 @@
 <?php
 // Shared Student Portal Layout
-function renderStudentHeader(string $pageTitle, string $activePage, string $studentName, string $pageNumber = "01"): void {
+function renderStudentHeader(string $pageTitle, string $activePage, string $studentName, string $pageNumber = "01", string $avatarUrl = ""): void {
     $safeName = htmlspecialchars($studentName);
     $userId = (int)($_SESSION['user_id'] ?? 0);
     $initial = htmlspecialchars(strtoupper(substr(trim($studentName) !== '' ? $studentName : 'S', 0, 1)));
+    if ($avatarUrl === '' && !empty($_SESSION['avatar_path']) && strpos($_SESSION['avatar_path'], 'uploads/avatars/') === 0) {
+        $avatarUrl = $_SESSION['avatar_path'];
+    }
     $navItems = [
         'dashboard.php' => ['label' => 'Dashboard', 'svg' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'],
         'assessment.php' => ['label' => 'Self-Assessment', 'svg' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 10h6M9 14h6M9 18h3"/>'],
@@ -68,7 +71,7 @@ function renderStudentHeader(string $pageTitle, string $activePage, string $stud
         .breadcrumb { font-size: 13px; color: #8298aa; }
         .breadcrumb span { color: #285d82; font-weight: 600; }
         .header-right { display: flex; align-items: center; gap: 12px; }
-        .user-info { display: flex; align-items: center; gap: 10px; }
+        .user-info { display: flex; align-items: center; gap: 10px; text-decoration: none; }
         .user-circle {
             width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #285d82, #73afd0);
             color: white; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; overflow: hidden;
@@ -137,10 +140,16 @@ function renderStudentHeader(string $pageTitle, string $activePage, string $stud
                 <div class="breadcrumb">MindCare / Student Portal / <span><?php echo htmlspecialchars($currentLabel); ?></span></div>
             </div>
             <div class="header-right">
-                <div class="user-info">
-                    <div class="user-circle" id="headerAvatar"><?php echo $initial; ?></div>
+                <a href="profile.php" class="user-info" title="My Profile">
+                    <div class="user-circle" id="headerAvatar">
+                        <?php if ($avatarUrl !== ''): ?>
+                            <img src="<?php echo htmlspecialchars($avatarUrl); ?>" alt="Profile">
+                        <?php else: ?>
+                            <?php echo $initial; ?>
+                        <?php endif; ?>
+                    </div>
                     <span class="user-name"><?php echo $safeName; ?></span>
-                </div>
+                </a>
             </div>
         </header>
         <section class="content">
@@ -162,18 +171,6 @@ function renderStudentFooter(): void {
             document.getElementById("sidebar").classList.remove("show");
             document.getElementById("sidebarOverlay").classList.remove("show");
         }
-        (function loadAvatar() {
-            const uid = document.body.getAttribute("data-user-id") || "0";
-            const savedImg = localStorage.getItem("mindcareProfileImage_" + uid);
-            const el = document.getElementById("headerAvatar");
-            if (savedImg && el) {
-                el.innerHTML = "";
-                const img = document.createElement("img");
-                img.src = savedImg;
-                img.alt = "Profile";
-                el.appendChild(img);
-            }
-        })();
     </script>
 </body>
 </html>

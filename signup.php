@@ -31,37 +31,31 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $check = $conn->prepare("SELECT user_id FROM users WHERE email = ? LIMIT 1");
         $check->bind_param("s", $email);
         $check->execute();
-        $check->store_result();
+        $existing = $check->get_result()->fetch_assoc();
+        $check->close();
 
-        if ($check->num_rows > 0) {
+        if ($existing) {
             $error = "An account with this email already exists.";
         } else {
             $hashed = password_hash($password, PASSWORD_DEFAULT);
             $role = "student";
             $status = "Active";
+            $verified = 1; // Terus aktif/verified tanpa OTP
 
-            $insert = $conn->prepare("INSERT INTO users (full_name, email, phone, password, role, status) VALUES (?, ?, ?, ?, ?, ?)");
-            $insert->bind_param("ssssss", $fullName, $email, $phone, $hashed, $role, $status);
-
+            $insert = $conn->prepare("INSERT INTO users (full_name, email, phone, password, role, status, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $insert->bind_param("ssssssi", $fullName, $email, $phone, $hashed, $role, $status, $verified);
             if ($insert->execute()) {
-                session_regenerate_id(true);
-                $_SESSION['mindcareLoggedIn'] = true;
-                $_SESSION['user_id'] = (int)$insert->insert_id;
-                $_SESSION['mindcareName'] = $fullName;
-                $_SESSION['mindcareEmail'] = $email;
-                $_SESSION['role'] = $role;
-
                 $insert->close();
-                $check->close();
                 $conn->close();
-                header("Location: dashboard.php");
+                  // Simpan mesej berjaya (pilihan, jika login.php anda ada paparkan session ini)
+                $_SESSION['signup_success'] = "Akaun berjaya didaftarkan! Sila log masuk.";
+                header("Location: login.php");
                 exit();
             } else {
                 $error = "Registration failed. Please try again.";
+                $insert->close();
             }
-            $insert->close();
         }
-        $check->close();
     }
 }
 $conn->close();
@@ -139,7 +133,7 @@ $conn->close();
 <main class="container">
     <div class="signup-box">
         <h1>Create your account</h1>
-        <p class="subtitle">A little support for your university journey.</p>
+        <p class="subtitle">Register using your official UTeM student email to get started.</p>
 
         <?php if ($error !== ""): ?>
             <div class="error-box"><?php echo htmlspecialchars($error); ?></div>
@@ -151,12 +145,12 @@ $conn->close();
                 <input type="text" id="full_name" name="full_name" value="<?php echo htmlspecialchars($fullName); ?>" placeholder="Your full name" required>
             </div>
             <div class="form-group">
-                <label for="email">Official Student Email</label>
+                <label for="email">Official UTeM Student Email</label>
                 <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($email); ?>"
-                       pattern="^[a-zA-Z0-9._%+-]+@student\.mindcare\.edu\.my$"
-                       title="Please use your official student email ending with @student.mindcare.edu.my"
-                       placeholder="e.g. aisyah@student.mindcare.edu.my" required>
-                <div class="hint-text" id="emailHint">Must end with <strong>@student.mindcare.edu.my</strong></div>
+                       pattern="^[a-zA-Z0-9._%+-]+@student\.utem\.edu\.my$"
+                       title="Please use your official UTeM student email ending with @student.utem.edu.my"
+                       placeholder="e.g. b032110123@student.utem.edu.my" required>
+                <div class="hint-text" id="emailHint">Must end with <strong>@student.utem.edu.my</strong></div>
             </div>
             <div class="form-group">
                 <label for="phone">Phone Number (Optional)</label>
@@ -192,19 +186,19 @@ $conn->close();
 <script>
 const emailInput = document.getElementById("email");
 const emailHint = document.getElementById("emailHint");
-const studentDomainRegex = /^[a-zA-Z0-9._%+-]+@student\.mindcare\.edu\.my$/i;
+const studentDomainRegex = /^[a-zA-Z0-9._%+-]+@student\.utem\.edu\.my$/i;
 
 emailInput.addEventListener("input", function() {
     const val = emailInput.value.trim();
     if (!val) {
         emailHint.className = "hint-text";
-        emailHint.innerHTML = 'Must end with <strong>@student.mindcare.edu.my</strong>';
+        emailHint.innerHTML = 'Must end with <strong>@student.utem.edu.my</strong>';
     } else if (studentDomainRegex.test(val)) {
         emailHint.className = "hint-text valid";
-        emailHint.textContent = "✓ Valid official student email format.";
+        emailHint.textContent = "✓ Valid official UTeM student email format.";
     } else {
         emailHint.className = "hint-text invalid";
-        emailHint.textContent = "✗ Invalid domain. Use @student.mindcare.edu.my";
+        emailHint.textContent = "✗ Invalid domain. Use @student.utem.edu.my";
     }
 });
 
@@ -254,10 +248,7 @@ function checkStrength() {
 }
 
 function checkMatch() {
-    if (!confirmInput.value) {
-        matchHint.textContent = "";
-        return;
-    }
+    if (!confirmInput.value) { matchHint.textContent = ""; return; }
     if (passInput.value === confirmInput.value) {
         matchHint.className = "hint-text valid";
         matchHint.textContent = "✓ Passwords match.";
