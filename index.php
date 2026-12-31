@@ -147,7 +147,7 @@ if ($role === 'admin') {
     </a>
     <nav>
         <a href="#home" class="active">Home</a>
-        <a href="<?php echo $isLoggedIn ? htmlspecialchars($portalUrl) : 'login.php'; ?>">Portal</a>
+        <a href="<?php echo $isLoggedIn ? htmlspecialchars($portalUrl) : 'login.php'; ?>">Dashboard</a>
         <a href="<?php echo $isLoggedIn ? 'assessment.php' : 'login.php'; ?>">Self-Assessment</a>
         <a href="<?php echo $isLoggedIn ? 'resources.php' : 'login.php'; ?>">Resources</a>
         <a href="<?php echo $isLoggedIn ? 'counselling.php' : 'login.php'; ?>">Counselling</a>
