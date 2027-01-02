@@ -1,20 +1,21 @@
 <?php
+// Load SMTP configuration constants
 require_once __DIR__ . '/../config/mail.php';
 
-/**
- * Send HTML email using SMTP TLS (zero external libraries required for XAMPP).
- */
+// Send an HTML email over an SMTP TLS socket connection
 function sendMindCareEmail(string $toEmail, string $subject, string $htmlBody): array {
-    // Always log in debug mode so developers can test locally on XAMPP if SMTP isn't filled in yet
+    // Append outgoing email summary to local debug log when enabled
     if (defined('MAIL_DEBUG_LOG') && MAIL_DEBUG_LOG === true) {
         $logLine = "[" . date('Y-m-d H:i:s') . "] TO: $toEmail | SUBJECT: $subject\nBODY: " . strip_tags($htmlBody) . "\n" . str_repeat('-', 50) . "\n";
         @file_put_contents(__DIR__ . '/../mail_debug.log', $logLine, FILE_APPEND);
     }
 
+    // Abort sending if placeholder SMTP credentials have not been replaced
     if (SMTP_USER === 'your_email@gmail.com' || SMTP_PASS === 'your_16_char_app_password') {
         return ['ok' => false, 'error' => 'SMTP belum dikonfigurasi dalam config/mail.php (kod juga direkod dalam mail_debug.log untuk ujian tempatan).'];
     }
 
+    // Open TCP socket connection to the SMTP server
     $timeout = 15;
     $errno = 0;
     $errstr = '';
@@ -24,6 +25,7 @@ function sendMindCareEmail(string $toEmail, string $subject, string $htmlBody): 
         return ['ok' => false, 'error' => "SMTP connection failed: $errstr ($errno)"];
     }
 
+    // Read multi-line SMTP server responses until the final status line
     $read = function() use ($socket) {
         $data = '';
         while ($str = fgets($socket, 515)) {
@@ -33,6 +35,7 @@ function sendMindCareEmail(string $toEmail, string $subject, string $htmlBody): 
         return $data;
     };
 
+    // Send an SMTP command and verify its expected status code prefix
     $cmd = function(string $command, int $expect) use ($socket, $read) {
         fwrite($socket, $command . "\r\n");
         $resp = $read();
@@ -42,7 +45,8 @@ function sendMindCareEmail(string $toEmail, string $subject, string $htmlBody): 
         return [true, $resp];
     };
 
-    $read(); // banner
+    // Consume initial greeting banner and negotiate STARTTLS encryption
+    $read();
     $ok = $cmd('EHLO localhost', 250);
     if (!$ok[0]) { fclose($socket); return ['ok' => false, 'error' => 'EHLO failed: ' . $ok[1]]; }
 
@@ -54,6 +58,7 @@ function sendMindCareEmail(string $toEmail, string $subject, string $htmlBody): 
         return ['ok' => false, 'error' => 'Unable to start TLS encryption.'];
     }
 
+    // Re-identify after TLS handshake and authenticate via AUTH LOGIN
     $ok = $cmd('EHLO localhost', 250);
     if (!$ok[0]) { fclose($socket); return ['ok' => false, 'error' => 'EHLO after TLS failed.']; }
 
@@ -66,12 +71,14 @@ function sendMindCareEmail(string $toEmail, string $subject, string $htmlBody): 
     $ok = $cmd(base64_encode(SMTP_PASS), 235);
     if (!$ok[0]) { fclose($socket); return ['ok' => false, 'error' => 'SMTP password rejected.']; }
 
+    // Specify sender and recipient envelopes
     $ok = $cmd('MAIL FROM:<' . SMTP_FROM_EMAIL . '>', 250);
     if (!$ok[0]) { fclose($socket); return ['ok' => false, 'error' => 'MAIL FROM failed.']; }
 
     $ok = $cmd('RCPT TO:<' . $toEmail . '>', 250);
     if (!$ok[0]) { fclose($socket); return ['ok' => false, 'error' => 'RCPT TO failed.']; }
 
+    // Transmit UTF-8 HTML headers and message body
     $ok = $cmd('DATA', 354);
     if (!$ok[0]) { fclose($socket); return ['ok' => false, 'error' => 'DATA failed.']; }
 
@@ -86,6 +93,8 @@ function sendMindCareEmail(string $toEmail, string $subject, string $htmlBody): 
 
     $message = implode("\r\n", $headers) . "\r\n\r\n" . $htmlBody . "\r\n.";
     $ok = $cmd($message, 250);
+
+    // Close SMTP session cleanly
     $cmd('QUIT', 221);
     fclose($socket);
 

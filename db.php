@@ -6,7 +6,7 @@
 
 $host = "localhost";
 $username = "root";
-$password = "123456";
+$password = "@Abcd1234";
 $database = "mindcare_db";
 $port     = "3306";
 

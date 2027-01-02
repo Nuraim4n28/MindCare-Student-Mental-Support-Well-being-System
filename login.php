@@ -1,32 +1,44 @@
 <?php
+// Start session to access or store login state
 session_start();
+
+// Load database connection and authentication helper functions
 require_once "db.php";
 require_once "auth.php";
 
+// Redirect already logged-in users to their role-specific dashboard
 if (isset($_SESSION['mindcareLoggedIn']) && $_SESSION['mindcareLoggedIn'] === true && isset($_SESSION['role'])) {
     redirectByRole($_SESSION['role']);
 }
 
+// Initialize form state variables
 $error = "";
 $email = "";
 
+// Handle login form submission
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $email = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
 
+    // Validate required fields
     if ($email === "" || $password === "") {
         $error = "Please enter both your email address and password.";
     } else {
+        // Fetch user record by email using a prepared statement
         $stmt = $conn->prepare("SELECT user_id, full_name, email, password, role, status, email_verified, avatar_path FROM users WHERE email = ? LIMIT 1");
         $stmt->bind_param("s", $email);
         $stmt->execute();
         $result = $stmt->get_result();
 
         if ($user = $result->fetch_assoc()) {
+            // Check account status before verifying credentials
             if ($user['status'] !== 'Active') {
                 $error = "Your account is currently inactive. Please contact the administrator.";
             } elseif (password_verify($password, $user['password'])) {
+                // Regenerate session ID to prevent session fixation
                 session_regenerate_id(true);
+
+                // Populate session variables for the authenticated user
                 $_SESSION['mindcareLoggedIn'] = true;
                 $_SESSION['user_id'] = (int)$user['user_id'];
                 $_SESSION['mindcareName'] = $user['full_name'];
@@ -34,6 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $_SESSION['role'] = $user['role'];
                 $_SESSION['avatar_path'] = $user['avatar_path'] ?? '';
 
+                // Store counsellor_id in session when logging in as a counsellor
                 if ($user['role'] === 'counsellor') {
                     $cStmt = $conn->prepare("SELECT counsellor_id FROM counsellors WHERE user_id = ? OR email = ? LIMIT 1");
                     $cStmt->bind_param("is", $user['user_id'], $user['email']);
@@ -45,6 +58,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $cStmt->close();
                 }
 
+                // Clean up resources and redirect to the user's dashboard
                 $stmt->close();
                 $conn->close();
                 redirectByRole($user['role']);
@@ -57,6 +71,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $stmt->close();
     }
 }
+
+// Close database connection at the end of the request
 $conn->close();
 ?>
 <!DOCTYPE html>
@@ -67,6 +83,9 @@ $conn->close();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MindCare | Sign In</title>
     <style>
+        /* =========================================
+           BASIC SETTINGS & BACKGROUND
+        ========================================= */
         * {
             margin: 0;
             padding: 0;
@@ -81,6 +100,9 @@ $conn->close();
                 url("gambar/login.png") center / cover no-repeat fixed;
         }
 
+        /* =========================================
+           HEADER & NAVIGATION
+        ========================================= */
         header {
             width: 100%;
             min-height: 88px;
@@ -132,6 +154,7 @@ $conn->close();
             color: #17547f;
         }
 
+        /* Sign-up CTA styling inside navigation */
         nav .signup-link {
             background: linear-gradient(135deg, #285d82, #5596bd);
             color: white;
@@ -140,6 +163,9 @@ $conn->close();
             box-shadow: 0 4px 12px rgba(40, 93, 130, 0.18);
         }
 
+        /* =========================================
+           LOGIN CARD LAYOUT
+        ========================================= */
         .container {
             min-height: calc(100vh - 88px);
             display: flex;
@@ -173,6 +199,7 @@ $conn->close();
             line-height: 1.6;
         }
 
+        /* Error alert banner */
         .error-box {
             background: rgba(255, 240, 240, 0.95);
             color: #c0392b;
@@ -183,6 +210,9 @@ $conn->close();
             margin-bottom: 18px;
         }
 
+        /* =========================================
+           FORM CONTROLS & BUTTONS
+        ========================================= */
         .form-group {
             margin-bottom: 16px;
         }
@@ -250,6 +280,9 @@ $conn->close();
             box-shadow: 0 6px 15px rgba(40, 93, 130, 0.2);
         }
 
+        /* =========================================
+           FOOTER NOTES & DEMO CREDENTIALS
+        ========================================= */
         .register-text {
             margin-top: 22px;
             font-size: 13px;
@@ -285,6 +318,9 @@ $conn->close();
             text-align: center;
         }
 
+        /* =========================================
+           RESPONSIVE ADJUSTMENTS
+        ========================================= */
         @media (max-width: 650px) {
             header {
                 padding: 14px 5%;
@@ -306,6 +342,7 @@ $conn->close();
 </head>
 
 <body>
+    <!-- Top navigation bar -->
     <header>
         <a href="index.php" class="logo-link">
             <img src="gambar/logo.png" alt="MindCare Wellbeing System">
@@ -317,15 +354,18 @@ $conn->close();
         </nav>
     </header>
 
+    <!-- Main sign-in card -->
     <main class="container">
         <div class="login-box">
             <h1>Welcome back</h1>
             <p class="subtitle">Sign in with your official UTeM email address.</p>
 
+            <!-- Display validation or authentication errors -->
             <?php if ($error !== ""): ?>
                 <div class="error-box"><?php echo htmlspecialchars($error); ?></div>
             <?php endif; ?>
 
+            <!-- Login form -->
             <form method="POST" action="login.php">
                 <div class="form-group">
                     <label for="email">Institutional Email</label>
@@ -341,10 +381,12 @@ $conn->close();
                 <button type="submit" class="submit-btn">Sign In →</button>
             </form>
 
+            <!-- Account registration prompt -->
             <p class="register-text">
                 New to MindCare? <a href="signup.php">Create a student account</a>
             </p>
 
+            <!-- Demo login credentials -->
             <div class="demo-box">
                 <strong>Demo Accounts (Password: <code>MindCare123!</code>)</strong><br>
                 Student: <code>aisyah@student.utem.edu.my</code><br>
@@ -352,6 +394,7 @@ $conn->close();
                 Admin: <code>admin@utem.edu.my</code>
             </div>
 
+            <!-- Privacy notice -->
             <p class="privacy">Your wellbeing information deserves privacy.</p>
         </div>
     </main>

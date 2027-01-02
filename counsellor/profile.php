@@ -1,27 +1,34 @@
 <?php
+// Start session and enforce counsellor-only access
 session_start();
 require_once "../auth.php";
 requireRole(['counsellor'], "../login.php");
+
+// Load database connection, shared staff layout, and avatar upload helper
 require_once "../db.php";
 require_once "../includes/staff_layout.php";
 require_once "../includes/upload_helper.php";
 
+// Initialize session user ID and feedback message variables
 $userId = (int) $_SESSION['user_id'];
 $success = "";
 $error = "";
 $passSuccess = "";
 $passError = "";
 
+// Fetch current counsellor account details from users table
 $stmt = $conn->prepare("SELECT full_name, email, phone, avatar_path, created_at FROM users WHERE user_id = ? LIMIT 1");
 $stmt->bind_param("i", $userId);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
+// Handle profile update, avatar removal, and password change submissions
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = $_POST["action"] ?? "profile";
 
     if ($action === "profile") {
+        // Update personal details and optional profile photo
         $fullName = trim($_POST["full_name"] ?? "");
         $phone = trim($_POST["phone"] ?? "");
         $avatarPath = $user['avatar_path'] ?? null;
@@ -29,6 +36,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($fullName === "") {
             $error = "Full name cannot be empty.";
         } else {
+            // Process uploaded avatar file if provided
             if (isset($_FILES['avatar']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                 $up = uploadUserAvatar($_FILES['avatar'], $userId, $avatarPath);
                 if (!$up['ok']) {
@@ -39,6 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
 
             if ($error === "") {
+                // Save changes in users table and sync full name to counsellors table
                 $upd = $conn->prepare("UPDATE users SET full_name = ?, phone = ?, avatar_path = ? WHERE user_id = ?");
                 $upd->bind_param("sssi", $fullName, $phone, $avatarPath, $userId);
                 if ($upd->execute()) {
@@ -59,6 +68,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
         }
     } elseif ($action === "remove_avatar") {
+        // Delete existing avatar file from disk if stored under uploads/avatars/
         $oldPath = $user['avatar_path'] ?? null;
         if ($oldPath && strpos($oldPath, 'uploads/avatars/') === 0) {
             $oldAbs = __DIR__ . '/../' . $oldPath;
@@ -66,6 +76,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 @unlink($oldAbs);
             }
         }
+
+        // Clear avatar_path in the database
         $clr = $conn->prepare("UPDATE users SET avatar_path = NULL WHERE user_id = ?");
         $clr->bind_param("i", $userId);
         if ($clr->execute()) {
@@ -76,6 +88,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         $clr->close();
     } elseif ($action === "password") {
+        // Validate current password and enforce strength rules for the new password
         $currentPass = $_POST["current_password"] ?? "";
         $newPass = $_POST["new_password"] ?? "";
         $confirmPass = $_POST["confirm_password"] ?? "";
@@ -95,6 +108,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } elseif (password_verify($newPass, $row['password'])) {
             $passError = "New password must be different from your current password.";
         } else {
+            // Hash and persist the updated password
             $hashed = password_hash($newPass, PASSWORD_DEFAULT);
             $uPass = $conn->prepare("UPDATE users SET password = ? WHERE user_id = ?");
             $uPass->bind_param("si", $hashed, $userId);
@@ -107,23 +121,30 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 }
+
+// Close database connection
 $conn->close();
 
+// Prepare display name, fallback initial, and relative avatar URL
 $userName = $user['full_name'] ?? 'Counsellor';
 $initial = strtoupper(substr(trim($userName) !== '' ? $userName : 'C', 0, 1));
 $avatarUrl = (!empty($user['avatar_path']) && strpos($user['avatar_path'], 'uploads/avatars/') === 0)
     ? '../' . $user['avatar_path']
     : '';
 
+// Counsellor portal sidebar navigation items
 $cNav = [
     'dashboard.php' => ['label' => 'Dashboard', 'svg' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'],
     'appointments.php' => ['label' => 'Appointments', 'svg' => '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H5l-3 2v-6.5A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 11h8M8 15h5"/>'],
     'students.php' => ['label' => 'Student Assessments', 'svg' => '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'],
     'profile.php' => ['label' => 'Account & Password', 'svg' => '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'],
 ];
+
+// Render staff header with active navigation and avatar
 renderStaffHeader("Counsellor Portal", "Account & Password", "profile.php", $userName, $cNav, "04", $avatarUrl);
 ?>
 <style>
+    /* Profile layout grid and avatar preview card */
     .profile-layout { display: grid; grid-template-columns: 300px 1fr; gap: 25px; align-items: start; }
     .avatar-card { text-align: center; }
     .big-avatar {
@@ -138,6 +159,8 @@ renderStaffHeader("Counsellor Portal", "Account & Password", "profile.php", $use
     .avatar-card p { font-size: 12px; color: #7e95a8; margin-bottom: 16px; }
     .btn-remove { background: #fff0f0; color: #b45d65; border: none; padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .btn-remove:hover { background: #b45d65; color: white; }
+
+    /* Form controls and save button */
     .form-group { margin-bottom: 18px; }
     label { display: block; font-size: 13px; font-weight: 700; color: #294c68; margin-bottom: 8px; }
     input[type="text"], input[type="email"], input[type="password"], input[type="file"] {
@@ -151,19 +174,25 @@ renderStaffHeader("Counsellor Portal", "Account & Password", "profile.php", $use
         padding: 13px 26px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
     }
     .btn-save:hover { background: #173e5c; }
+
+    /* Password strength meter and criteria checklist */
     .strength-meter { height: 6px; background: #e3eef6; border-radius: 6px; overflow: hidden; margin-top: 8px; }
     .strength-bar { height: 100%; width: 0%; transition: width .25s ease, background .25s ease; }
     .strength-label { font-size: 12px; font-weight: 700; margin-top: 5px; }
     .req-list { list-style: none; margin-top: 8px; font-size: 12px; color: #6c8294; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
     .req-list li.met { color: #1e7e34; font-weight: 600; }
     .req-list li.unmet { color: #8c9fad; }
+
+    /* Responsive single-column layout */
     @media (max-width: 850px) { .profile-layout { grid-template-columns: 1fr; } .req-list { grid-template-columns: 1fr; } }
 </style>
 
+<!-- Page title and description -->
 <h1 class="page-title">Account & Password</h1>
 <p class="page-description">Update your profile photo, contact details, or set your own preferred password.</p>
 
 <div class="profile-layout">
+    <!-- Left column: avatar display and remove photo action -->
     <div class="card avatar-card">
         <div class="big-avatar">
             <?php if ($avatarUrl !== ''): ?>
@@ -182,7 +211,9 @@ renderStaffHeader("Counsellor Portal", "Account & Password", "profile.php", $use
         <?php endif; ?>
     </div>
 
+    <!-- Right column: profile details and password change cards -->
     <div>
+        <!-- Profile information form card -->
         <div class="card">
             <h2>Profile Information</h2>
             <?php if ($success !== ""): ?><div class="msg-ok"><?php echo htmlspecialchars($success); ?></div><?php endif; ?>
@@ -210,6 +241,7 @@ renderStaffHeader("Counsellor Portal", "Account & Password", "profile.php", $use
             </form>
         </div>
 
+        <!-- Change password form card -->
         <div class="card">
             <h2>Change Password</h2>
             <?php if ($passSuccess !== ""): ?><div class="msg-ok"><?php echo htmlspecialchars($passSuccess); ?></div><?php endif; ?>
@@ -245,6 +277,7 @@ renderStaffHeader("Counsellor Portal", "Account & Password", "profile.php", $use
 </div>
 
 <script>
+// Live password strength indicator and requirement checker
 const passInput = document.getElementById("new_password");
 const strengthBar = document.getElementById("strengthBar");
 const strengthLabel = document.getElementById("strengthLabel");
@@ -287,4 +320,7 @@ passInput.addEventListener("input", function() {
     }
 });
 </script>
-<?php renderStaffFooter(); ?>
+<?php
+// Render staff layout footer and closing tags
+renderStaffFooter();
+?>

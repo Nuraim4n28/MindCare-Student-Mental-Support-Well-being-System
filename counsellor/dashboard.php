@@ -1,14 +1,19 @@
 <?php
+// Start session and enforce counsellor-only access
 session_start();
 require_once "../auth.php";
 requireRole(['counsellor'], "../login.php");
+
+// Load database connection and shared staff layout helper
 require_once "../db.php";
 require_once "../includes/staff_layout.php";
 
+// Retrieve logged-in counsellor identity from session
 $userName = $_SESSION['mindcareName'] ?? 'Counsellor';
 $userId = (int) $_SESSION['user_id'];
 $email = $_SESSION['mindcareEmail'] ?? '';
 
+// Fetch counsellor profile details linked to this account
 $cStmt = $conn->prepare("SELECT counsellor_id, specialty, room_location FROM counsellors WHERE user_id = ? OR email = ? LIMIT 1");
 $cStmt->bind_param("is", $userId, $email);
 $cStmt->execute();
@@ -17,6 +22,7 @@ $cStmt->close();
 
 $counsellorId = (int)($counsellor['counsellor_id'] ?? 0);
 
+// Aggregate appointment counts by status for this counsellor
 $counts = ['Pending' => 0, 'Confirmed' => 0, 'Completed' => 0, 'Total' => 0];
 if ($counsellorId > 0) {
     $q = $conn->prepare("SELECT status, COUNT(*) AS cnt FROM appointments WHERE counsellor_id = ? GROUP BY status");
@@ -30,6 +36,7 @@ if ($counsellorId > 0) {
     $q->close();
 }
 
+// Fetch upcoming pending and confirmed appointments
 $upcoming = [];
 if ($counsellorId > 0) {
     $uStmt = $conn->prepare(
@@ -47,21 +54,28 @@ if ($counsellorId > 0) {
     }
     $uStmt->close();
 }
+
+// Close database connection
 $conn->close();
 
+// Counsellor portal sidebar navigation items
 $cNav = [
     'dashboard.php' => ['label' => 'Dashboard', 'svg' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'],
     'appointments.php' => ['label' => 'Appointments', 'svg' => '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H5l-3 2v-6.5A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 11h8M8 15h5"/>'],
     'students.php' => ['label' => 'Student Assessments', 'svg' => '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'],
     'profile.php' => ['label' => 'Account & Password', 'svg' => '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'],
 ];
+
+// Render staff header and active navigation state
 renderStaffHeader("Counsellor Portal", "Counsellor Dashboard", "dashboard.php", $userName, $cNav, "01");
 ?>
+<!-- Greeting heading, specialty, and room location -->
 <h1 class="page-title">Welcome, <?php echo htmlspecialchars($userName); ?></h1>
 <p class="page-description">
     <?php echo htmlspecialchars(($counsellor['specialty'] ?? 'Campus Counselling') . " • " . ($counsellor['room_location'] ?? 'Student Wellness Centre')); ?>
 </p>
 
+<!-- Appointment summary metric cards -->
 <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Pending Requests</div><div class="num"><?php echo $counts['Pending']; ?></div></div>
     <div class="stat-card"><div class="lbl">Confirmed Sessions</div><div class="num"><?php echo $counts['Confirmed']; ?></div></div>
@@ -69,6 +83,7 @@ renderStaffHeader("Counsellor Portal", "Counsellor Dashboard", "dashboard.php", 
     <div class="stat-card"><div class="lbl">Total Assigned</div><div class="num"><?php echo $counts['Total']; ?></div></div>
 </div>
 
+<!-- Upcoming and pending sessions table card -->
 <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h2 style="margin-bottom:0;">Upcoming & Pending Sessions</h2>
@@ -103,4 +118,7 @@ renderStaffHeader("Counsellor Portal", "Counsellor Dashboard", "dashboard.php", 
         </div>
     <?php endif; ?>
 </div>
-<?php renderStaffFooter(); ?>
+<?php
+// Render staff footer and close layout tags
+renderStaffFooter();
+?>

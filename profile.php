@@ -1,27 +1,34 @@
 <?php
+// Start session and enforce student-only access
 session_start();
 require_once "auth.php";
 requireRole(['student'], "login.php");
+
+// Load database connection, shared layout, and avatar upload helper
 require_once "db.php";
 require_once "includes/student_layout.php";
 require_once "includes/upload_helper.php";
 
+// Initialize feedback message variables for profile and password forms
 $userId = (int) $_SESSION['user_id'];
 $success = "";
 $error = "";
 $passSuccess = "";
 $passError = "";
 
+// Fetch current user profile details
 $stmt = $conn->prepare("SELECT full_name, email, phone, avatar_path, created_at FROM users WHERE user_id = ? LIMIT 1");
 $stmt->bind_param("i", $userId);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
+// Handle profile update, avatar removal, and password change actions
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = $_POST["action"] ?? "profile";
 
     if ($action === "profile") {
+        // Update personal info and optional avatar upload
         $fullName = trim($_POST["full_name"] ?? "");
         $phone = trim($_POST["phone"] ?? "");
         $avatarPath = $user['avatar_path'] ?? null;
@@ -29,6 +36,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($fullName === "") {
             $error = "Full name cannot be empty.";
         } else {
+            // Process newly uploaded avatar image if provided
             if (isset($_FILES['avatar']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                 $up = uploadUserAvatar($_FILES['avatar'], $userId, $avatarPath);
                 if (!$up['ok']) {
@@ -42,6 +50,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $upd = $conn->prepare("UPDATE users SET full_name = ?, phone = ?, avatar_path = ? WHERE user_id = ?");
                 $upd->bind_param("sssi", $fullName, $phone, $avatarPath, $userId);
                 if ($upd->execute()) {
+                    // Sync updated display name and avatar with active session
                     $_SESSION['mindcareName'] = $fullName;
                     $_SESSION['avatar_path'] = $avatarPath ?? '';
                     $success = "Profile updated successfully.";
@@ -55,6 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
         }
     } elseif ($action === "remove_avatar") {
+        // Delete existing avatar file from disk if it resides inside uploads/avatars/
         $oldPath = $user['avatar_path'] ?? null;
         if ($oldPath && strpos($oldPath, 'uploads/avatars/') === 0) {
             $oldAbs = __DIR__ . '/' . $oldPath;
@@ -62,6 +72,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 @unlink($oldAbs);
             }
         }
+
+        // Clear avatar_path in database and session
         $clr = $conn->prepare("UPDATE users SET avatar_path = NULL WHERE user_id = ?");
         $clr->bind_param("i", $userId);
         if ($clr->execute()) {
@@ -73,6 +85,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         $clr->close();
     } elseif ($action === "password") {
+        // Validate and update account password
         $currentPass = $_POST["current_password"] ?? "";
         $newPass = $_POST["new_password"] ?? "";
         $confirmPass = $_POST["confirm_password"] ?? "";
@@ -104,23 +117,34 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 }
+
+// Close database connection
 $conn->close();
 
+// Prepare display name, fallback initial, and validated avatar URL
 $studentName = $user['full_name'] ?? 'Student';
 $initial = strtoupper(substr(trim($studentName) !== '' ? $studentName : 'S', 0, 1));
 $avatarUrl = (!empty($user['avatar_path']) && strpos($user['avatar_path'], 'uploads/avatars/') === 0)
     ? $user['avatar_path']
     : '';
 
+// Render the shared student header and navigation
 renderStudentHeader("My Profile", "profile.php", $studentName, "10", $avatarUrl);
 ?>
 <style>
+    /* =========================================
+       PROFILE GRID & CARD CONTAINERS
+    ========================================= */
     .profile-layout { display: grid; grid-template-columns: 300px 1fr; gap: 25px; align-items: start; }
     .card {
         background: white; border: 1px solid #e5eef5; border-radius: 18px; padding: 28px;
         box-shadow: 0 5px 18px rgba(40, 93, 130, 0.05); margin-bottom: 22px;
     }
     .card h2 { font-size: 18px; color: #285d82; margin-bottom: 16px; }
+
+    /* =========================================
+       AVATAR PREVIEW CARD
+    ========================================= */
     .avatar-card { text-align: center; }
     .big-avatar {
         width: 110px; height: 110px; border-radius: 50%; margin: 0 auto 16px;
@@ -134,8 +158,14 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10", $avatarUrl)
     .avatar-card p { font-size: 12px; color: #7e95a8; margin-bottom: 16px; }
     .btn-remove { background: #fff0f0; color: #b45d65; border: none; padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .btn-remove:hover { background: #b45d65; color: white; }
+
+    /* Feedback alert banners */
     .msg-ok { background: #eafaf1; color: #1e7e34; border: 1px solid #c3e6cb; padding: 12px 15px; border-radius: 10px; font-size: 13px; margin-bottom: 18px; }
     .msg-err { background: #fff0f0; color: #c0392b; border: 1px solid #f1caca; padding: 12px 15px; border-radius: 10px; font-size: 13px; margin-bottom: 18px; }
+
+    /* =========================================
+       FORM CONTROLS & PASSWORD STRENGTH METER
+    ========================================= */
     .form-group { margin-bottom: 18px; }
     label { display: block; font-size: 13px; font-weight: 700; color: #294c68; margin-bottom: 8px; }
     input[type="text"], input[type="email"], input[type="password"], input[type="file"] {
@@ -155,13 +185,19 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10", $avatarUrl)
     .req-list { list-style: none; margin-top: 8px; font-size: 12px; color: #6c8294; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
     .req-list li.met { color: #1e7e34; font-weight: 600; }
     .req-list li.unmet { color: #8c9fad; }
+
+    /* =========================================
+       RESPONSIVE BREAKPOINTS
+    ========================================= */
     @media (max-width: 850px) { .profile-layout { grid-template-columns: 1fr; } .req-list { grid-template-columns: 1fr; } }
 </style>
 
+<!-- Page title and description -->
 <h1 class="page-title">My Profile</h1>
 <p class="page-description">Manage your personal student profile, photo, and account password.</p>
 
 <div class="profile-layout">
+    <!-- Left column: avatar preview and remove photo action -->
     <div class="card avatar-card">
         <div class="big-avatar">
             <?php if ($avatarUrl !== ''): ?>
@@ -180,7 +216,9 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10", $avatarUrl)
         <?php endif; ?>
     </div>
 
+    <!-- Right column: personal information and password change forms -->
     <div>
+        <!-- Personal information card -->
         <div class="card">
             <h2>Personal Information</h2>
             <?php if ($success !== ""): ?><div class="msg-ok"><?php echo htmlspecialchars($success); ?></div><?php endif; ?>
@@ -208,6 +246,7 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10", $avatarUrl)
             </form>
         </div>
 
+        <!-- Change password card -->
         <div class="card">
             <h2>Change Password</h2>
             <?php if ($passSuccess !== ""): ?><div class="msg-ok"><?php echo htmlspecialchars($passSuccess); ?></div><?php endif; ?>
@@ -243,6 +282,7 @@ renderStudentHeader("My Profile", "profile.php", $studentName, "10", $avatarUrl)
 </div>
 
 <script>
+// Live password complexity checker and strength meter
 const passInput = document.getElementById("new_password");
 const strengthBar = document.getElementById("strengthBar");
 const strengthLabel = document.getElementById("strengthLabel");
@@ -285,4 +325,7 @@ passInput.addEventListener("input", function() {
     }
 });
 </script>
-<?php renderStudentFooter(); ?>
+<?php
+// Render the shared student footer and close layout tags
+renderStudentFooter();
+?>

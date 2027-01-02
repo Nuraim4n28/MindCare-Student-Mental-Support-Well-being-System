@@ -1,14 +1,18 @@
 <?php
+// Start session and enforce student-only access
 session_start();
 require_once "auth.php";
 requireRole(['student'], "login.php");
+
+// Load database connection and shared student layout components
 require_once "db.php";
 require_once "includes/student_layout.php";
 
+// Retrieve logged-in student details from session
 $studentName = $_SESSION['mindcareName'] ?? 'Student';
 $userId = (int) $_SESSION['user_id'];
 
-// Latest assessment
+// Fetch the student's most recent assessment record
 $latestAssessment = null;
 $stmt = $conn->prepare("SELECT score, result, assessment_date FROM assessments WHERE user_id = ? ORDER BY assessment_date DESC, assessment_id DESC LIMIT 1");
 $stmt->bind_param("i", $userId);
@@ -16,14 +20,14 @@ $stmt->execute();
 $latestAssessment = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-// Total assessments count
+// Count the total number of assessments completed by the student
 $cntStmt = $conn->prepare("SELECT COUNT(*) AS cnt FROM assessments WHERE user_id = ?");
 $cntStmt->bind_param("i", $userId);
 $cntStmt->execute();
 $totalAssessments = (int) $cntStmt->get_result()->fetch_assoc()['cnt'];
 $cntStmt->close();
 
-// Next upcoming appointment
+// Fetch the student's next upcoming Pending or Confirmed counselling appointment
 $nextAppt = null;
 $apStmt = $conn->prepare(
     "SELECT a.appointment_date, a.appointment_time, a.status, c.full_name AS counsellor_name, c.room_location
@@ -36,11 +40,17 @@ $apStmt->bind_param("i", $userId);
 $apStmt->execute();
 $nextAppt = $apStmt->get_result()->fetch_assoc();
 $apStmt->close();
+
+// Close database connection after fetching all dashboard data
 $conn->close();
 
+// Render the shared student header and sidebar/navigation
 renderStudentHeader("Dashboard", "dashboard.php", $studentName, "04");
 ?>
 <style>
+    /* =========================================
+       HERO BANNER & SUMMARY STATS
+    ========================================= */
     .hero-banner {
         background: linear-gradient(120deg, #285d82, #5596bd);
         color: white; border-radius: 20px; padding: 34px; margin-bottom: 30px;
@@ -63,6 +73,9 @@ renderStudentHeader("Dashboard", "dashboard.php", $studentName, "04");
     .hero-stat-card .val { font-size: 24px; font-weight: 700; }
     .hero-stat-card .sub { font-size: 12px; opacity: 0.9; margin-top: 4px; }
 
+    /* =========================================
+       QUICK ACTIONS GRID
+    ========================================= */
     .section-heading { font-size: 20px; color: #285d82; margin-bottom: 16px; }
     .quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-bottom: 30px; }
     .quick-card {
@@ -79,6 +92,9 @@ renderStudentHeader("Dashboard", "dashboard.php", $studentName, "04");
     .quick-card p { font-size: 13px; color: #7c92a4; line-height: 1.6; margin-bottom: 14px; }
     .quick-card span { font-size: 12px; font-weight: 700; color: #285d82; }
 
+    /* =========================================
+       UPCOMING APPOINTMENT & REMINDER PANELS
+    ========================================= */
     .info-row { display: grid; grid-template-columns: 1.2fr 1fr; gap: 22px; }
     .panel {
         background: white; border: 1px solid #e5eef5; border-radius: 16px; padding: 24px;
@@ -91,10 +107,15 @@ renderStudentHeader("Dashboard", "dashboard.php", $studentName, "04");
         background: #e6f4ea; color: #1e7e34; margin-bottom: 10px;
     }
     .appt-pill.Pending { background: #fff4e5; color: #b26a00; }
+
+    /* =========================================
+       RESPONSIVE BREAKPOINTS
+    ========================================= */
     @media (max-width: 1100px) { .quick-grid { grid-template-columns: repeat(2, 1fr); } .hero-banner { flex-direction: column; align-items: flex-start; } }
     @media (max-width: 750px) { .quick-grid, .info-row { grid-template-columns: 1fr; } }
 </style>
 
+<!-- Welcome banner with latest score and total check-ins -->
 <div class="hero-banner">
     <div>
         <h1>Welcome back, <?php echo htmlspecialchars($studentName); ?> 👋</h1>
@@ -115,6 +136,7 @@ renderStudentHeader("Dashboard", "dashboard.php", $studentName, "04");
     </div>
 </div>
 
+<!-- Quick navigation cards to core student features -->
 <h2 class="section-heading">Quick Actions</h2>
 <div class="quick-grid">
     <a href="assessment.php" class="quick-card">
@@ -151,6 +173,7 @@ renderStudentHeader("Dashboard", "dashboard.php", $studentName, "04");
     </a>
 </div>
 
+<!-- Next counselling appointment and daily reminder panels -->
 <div class="info-row">
     <div class="panel">
         <h3>Upcoming Counselling Session</h3>
@@ -168,4 +191,7 @@ renderStudentHeader("Dashboard", "dashboard.php", $studentName, "04");
         <p>Progress is not always linear. Taking short breaks between study sessions, staying hydrated, and reaching out early when overwhelmed are healthy steps toward balance.</p>
     </div>
 </div>
-<?php renderStudentFooter(); ?>
+<?php
+// Render the shared student footer and close layout tags
+renderStudentFooter();
+?>

@@ -1,5 +1,5 @@
 <?php
-// Load PHPMailer (supports both Composer autoload and manual drop-in)
+// Load PHPMailer via Composer autoload or manual source fallback
 if (file_exists(__DIR__ . '/../vendor/autoload.php')) {
     require_once __DIR__ . '/../vendor/autoload.php';
 } else {
@@ -11,20 +11,21 @@ if (file_exists(__DIR__ . '/../vendor/autoload.php')) {
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
+// Send a password reset email containing a 6-digit code and reset link via SMTP
 function sendPasswordResetEmail(string $toEmail, string $toName, string $resetCode, string $resetLink): array
 {
-    // === TAMPAL MAKLUMAT MAILTRAP SANDBOX ANDA DI SINI ===
+    // Mailtrap sandbox SMTP configuration
     $smtpHost = 'sandbox.smtp.mailtrap.io';
-    $smtpPort = 2525; // Boleh guna 2525, 587, atau 465 ikut tetapan Mailtrap
+    $smtpPort = 2525;
     $smtpUser = '';
     $smtpPass = '';
     $fromEmail = 'no-reply@mindcare-utem.local';
     $fromName = 'MindCare UTeM';
-    // =====================================================
 
     $mail = new PHPMailer(true);
 
     try {
+        // Configure SMTP transport and authentication
         $mail->isSMTP();
         $mail->Host       = $smtpHost;
         $mail->SMTPAuth   = true;
@@ -33,13 +34,16 @@ function sendPasswordResetEmail(string $toEmail, string $toName, string $resetCo
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = $smtpPort;
 
+        // Set sender and recipient addresses
         $mail->setFrom($fromEmail, $fromName);
         $mail->addAddress($toEmail, $toName);
 
+        // Escape dynamic values before embedding into email templates
         $safeName = htmlspecialchars($toName);
         $safeCode = htmlspecialchars($resetCode);
         $safeLink = htmlspecialchars($resetLink);
 
+        // Compose HTML and plain-text reset instructions
         $mail->isHTML(true);
         $mail->Subject = 'MindCare Password Reset Request';
         $mail->Body    = "
@@ -58,9 +62,11 @@ function sendPasswordResetEmail(string $toEmail, string $toName, string $resetCo
         ";
         $mail->AltBody = "Hello {$toName},\n\nYour MindCare password reset code is: {$resetCode}\nReset link: {$resetLink}\n\nThis code expires in 15 minutes.";
 
+        // Dispatch message and return delivery status
         $mail->send();
         return ['ok' => true, 'error' => ''];
     } catch (Exception $e) {
+        // Log SMTP failure details without exposing internals to callers
         error_log("Mailtrap SMTP Error: " . $mail->ErrorInfo);
         return ['ok' => false, 'error' => $mail->ErrorInfo];
     }

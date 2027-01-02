@@ -1,14 +1,19 @@
 <?php
+// Start session and enforce admin-only access
 session_start();
 require_once "../auth.php";
 requireRole(['admin'], "../login.php");
+
+// Load database connection and shared staff layout helper
 require_once "../db.php";
 require_once "../includes/staff_layout.php";
 
+// Initialize admin identity and status feedback variables
 $userName = $_SESSION['mindcareName'] ?? 'Admin';
 $msg = "";
 $err = "";
 
+// Handle account activation/deactivation requests while preventing self-lockout
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $targetId = (int)($_POST['user_id'] ?? 0);
     $newStatus = $_POST['status'] ?? 'Active';
@@ -24,6 +29,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
+// Parse and validate search query and role filter parameters
 $search = trim($_GET['q'] ?? '');
 $roleFilter = trim($_GET['role'] ?? '');
 $allowedRoles = ['student', 'counsellor', 'admin'];
@@ -31,6 +37,7 @@ if (!in_array($roleFilter, $allowedRoles, true)) {
     $roleFilter = '';
 }
 
+// Build parameterized query for filtered user accounts
 $sql = "SELECT user_id, full_name, email, phone, role, status, created_at FROM users";
 $where = [];
 $types = "";
@@ -60,8 +67,11 @@ if (!empty($params)) {
 $stmt->execute();
 $users = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
+
+// Close database connection
 $conn->close();
 
+// Admin portal sidebar navigation items
 $aNav = [
     'dashboard.php' => ['label' => 'Dashboard', 'svg' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'],
     'users.php' => ['label' => 'Manage Users', 'svg' => '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 20a5 5 0 0 1 6 0"/>'],
@@ -69,9 +79,12 @@ $aNav = [
     'resources.php' => ['label' => 'Wellness Resources', 'svg' => '<path d="M12 7v14"/><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H12v18H5.5A2.5 2.5 0 0 0 3 23z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H12v18h6.5a2.5 2.5 0 0 1 2.5 2z"/>'],
     'profile.php' => ['label' => 'Account & Password', 'svg' => '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>'],
 ];
+
+// Render staff layout header with active navigation state
 renderStaffHeader("Admin Portal", "Manage Users", "users.php", $userName, $aNav, "02");
 ?>
 <style>
+    /* Search filter toolbar and action controls */
     .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
     .filter-bar input, .filter-bar select {
         padding: 10px 13px; border: 1px solid #c6d9e7; border-radius: 9px;
@@ -82,12 +95,15 @@ renderStaffHeader("Admin Portal", "Manage Users", "users.php", $userName, $aNav,
     .btn-reset { background: #edf6fc; color: #285d82; text-decoration: none; padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 700; }
 </style>
 
+<!-- Page title and description -->
 <h1 class="page-title">Manage Users</h1>
 <p class="page-description">Search, filter, and manage student, counsellor, and administrator account statuses.</p>
 
+<!-- Status update alerts -->
 <?php if ($msg !== ""): ?><div class="msg-ok"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
 <?php if ($err !== ""): ?><div class="msg-err"><?php echo htmlspecialchars($err); ?></div><?php endif; ?>
 
+<!-- Filter bar and user directory table card -->
 <div class="card">
     <form method="GET" action="users.php" class="filter-bar">
         <input type="text" name="q" value="<?php echo htmlspecialchars($search); ?>" placeholder="Search by name or email...">
@@ -130,6 +146,7 @@ renderStaffHeader("Admin Portal", "Manage Users", "users.php", $userName, $aNav,
                             <td><span class="badge badge-<?php echo htmlspecialchars($u['status']); ?>"><?php echo htmlspecialchars($u['status']); ?></span></td>
                             <td>
                                 <?php if ((int)$u['user_id'] !== (int)$_SESSION['user_id']): ?>
+                                    <!-- Toggle user active/inactive status while preserving active filters -->
                                     <form method="POST" action="users.php<?php echo ($search !== '' || $roleFilter !== '') ? '?' . http_build_query(['q' => $search, 'role' => $roleFilter]) : ''; ?>" style="display:inline;">
                                         <input type="hidden" name="user_id" value="<?php echo (int)$u['user_id']; ?>">
                                         <input type="hidden" name="status" value="<?php echo $u['status'] === 'Active' ? 'Inactive' : 'Active'; ?>">
@@ -148,4 +165,7 @@ renderStaffHeader("Admin Portal", "Manage Users", "users.php", $userName, $aNav,
         </table>
     </div>
 </div>
-<?php renderStaffFooter(); ?>
+<?php
+// Render staff layout footer and closing tags
+renderStaffFooter();
+?>

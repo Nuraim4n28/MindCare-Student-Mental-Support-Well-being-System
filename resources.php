@@ -1,22 +1,33 @@
 <?php
+// Start session and enforce student-only access
 session_start();
 require_once "auth.php";
 requireRole(['student'], "login.php");
+
+// Load database connection and shared student layout components
 require_once "db.php";
 require_once "includes/student_layout.php";
 
+// Retrieve logged-in student name from session
 $studentName = $_SESSION['mindcareName'] ?? 'Student';
 
+// Fetch curated wellness resources from the database (newest first)
 $dbResources = [];
 $res = $conn->query("SELECT category, title, description, resource_link FROM resources ORDER BY resource_id DESC");
 while ($row = $res->fetch_assoc()) {
     $dbResources[] = $row;
 }
+
+// Close database connection
 $conn->close();
 
+// Render the shared student header and navigation
 renderStudentHeader("Resources", "resources.php", $studentName, "07");
 ?>
 <style>
+    /* =========================================
+       INTRO BANNER & SECTION HEADINGS
+    ========================================= */
     .intro-box {
         background: linear-gradient(120deg, #285d82, #5596bd); color: white;
         padding: 30px; border-radius: 18px; margin-bottom: 32px;
@@ -25,6 +36,10 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
     .intro-box h2 { font-size: 21px; margin-bottom: 10px; }
     .intro-box p { font-size: 14px; line-height: 1.8; max-width: 760px; color: rgba(255, 255, 255, .92); }
     .section-title { font-size: 20px; color: #285d82; margin-bottom: 18px; }
+
+    /* =========================================
+       RESOURCE CARDS GRID
+    ========================================= */
     .resource-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-bottom: 34px; }
     .resource-card {
         background: white; padding: 25px; border-radius: 16px; border: 1px solid #e5eef5;
@@ -48,6 +63,10 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
         align-self: flex-start; text-decoration: none; display: inline-block;
     }
     .read-more:hover { background: #285d82; color: white; }
+
+    /* =========================================
+       SELF-CARE REMINDER BANNER
+    ========================================= */
     .reminder-box {
         margin-top: 10px; padding: 23px; background: #f5faff; border: 1px solid #e1edf5;
         border-radius: 15px; display: flex; align-items: center; gap: 15px;
@@ -56,6 +75,9 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
     .reminder-box h3 { color: #315d7c; font-size: 15px; margin-bottom: 5px; }
     .reminder-box p { font-size: 12px; color: #8498a9; line-height: 1.6; }
 
+    /* =========================================
+       ARTICLE MODAL POPUP
+    ========================================= */
     .modal {
         display: none; position: fixed; inset: 0; background: rgba(24, 48, 66, .55);
         z-index: 200; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px);
@@ -75,13 +97,19 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
         margin-top: 12px; background: #285d82; color: white; border: none;
         padding: 11px 22px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
     }
+
+    /* =========================================
+       RESPONSIVE BREAKPOINTS
+    ========================================= */
     @media (max-width: 1000px) { .resource-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 700px) { .resource-grid { grid-template-columns: 1fr; } }
 </style>
 
+<!-- Page title and description -->
 <h1 class="page-title">Resources</h1>
 <p class="page-description">Simple ideas and curated guides to support your everyday wellbeing.</p>
 
+<!-- Welcome banner introducing the resources section -->
 <div class="intro-box">
     <h2>Your wellbeing journey starts here 🌱</h2>
     <p>
@@ -89,6 +117,7 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
     </p>
 </div>
 
+<!-- Built-in interactive self-care guide cards -->
 <h2 class="section-title">Quick Self-Care Guides</h2>
 <div class="resource-grid">
     <div class="resource-card">
@@ -111,6 +140,7 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
     </div>
 </div>
 
+<!-- Dynamic articles loaded from the database -->
 <?php if (!empty($dbResources)): ?>
     <h2 class="section-title">Curated Campus & Global Articles</h2>
     <div class="resource-grid">
@@ -125,6 +155,7 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
     </div>
 <?php endif; ?>
 
+<!-- Supportive self-care reminder notice -->
 <div class="reminder-box">
     <div class="reminder-icon">💙</div>
     <div>
@@ -133,6 +164,7 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
     </div>
 </div>
 
+<!-- Modal dialog for displaying selected self-care guide -->
 <div class="modal" id="articleModal" onclick="if(event.target.id==='articleModal') closeArticle();">
     <div class="modal-content">
         <button class="close-modal" onclick="closeArticle()" aria-label="Close modal">×</button>
@@ -143,6 +175,7 @@ renderStudentHeader("Resources", "resources.php", $studentName, "07");
 </div>
 
 <script>
+// Static content for the built-in self-care guide modals
 const articles = {
     stress: {
         title: "Managing Stress",
@@ -175,6 +208,8 @@ const articles = {
         `
     }
 };
+
+// Populate and display the guide modal for the selected key
 function openArticle(key) {
     const a = articles[key];
     if (!a) return;
@@ -182,8 +217,13 @@ function openArticle(key) {
     document.getElementById("articleBody").innerHTML = a.body;
     document.getElementById("articleModal").classList.add("show");
 }
+
+// Hide the guide modal
 function closeArticle() {
     document.getElementById("articleModal").classList.remove("show");
 }
 </script>
-<?php renderStudentFooter(); ?>
+<?php
+// Render the shared student footer and close layout tags
+renderStudentFooter();
+?>

@@ -1,8 +1,10 @@
 <?php
+// Ensure a PHP session is active before checking auth state
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Redirect the authenticated user to the dashboard matching their role
 function redirectByRole(string $role): void {
     if ($role === 'admin') {
         header("Location: admin/dashboard.php");
@@ -14,7 +16,9 @@ function redirectByRole(string $role): void {
     exit();
 }
 
+// Enforce login and role-based access control for protected pages
 function requireRole(array $allowedRoles, string $loginPath = "login.php"): void {
+    // Reject unauthenticated requests and send them to the login page
     if (
         !isset($_SESSION['mindcareLoggedIn']) ||
         $_SESSION['mindcareLoggedIn'] !== true ||
@@ -25,6 +29,7 @@ function requireRole(array $allowedRoles, string $loginPath = "login.php"): void
         exit();
     }
 
+    // Redirect users whose role is outside the allowed list to their own dashboard
     if (!in_array($_SESSION['role'], $allowedRoles, true)) {
         $basePrefix = (strpos($loginPath, "../") === 0) ? "../" : "";
         if ($_SESSION['role'] === 'admin') {
@@ -38,6 +43,7 @@ function requireRole(array $allowedRoles, string $loginPath = "login.php"): void
     }
 }
 
+// Validate password complexity rules; returns empty string when valid
 function validateStrongPassword(string $password): string {
     if (strlen($password) < 8) {
         return "Password must be at least 8 characters long.";
@@ -57,6 +63,7 @@ function validateStrongPassword(string $password): string {
     return "";
 }
 
+// Validate email format and enforce role-specific UTeM domain rules
 function validateOfficialEmail(string $email, string $role = 'student'): string {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return "Please enter a valid email address.";
