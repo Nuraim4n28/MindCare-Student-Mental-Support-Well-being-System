@@ -1,3 +1,4 @@
+
 <?php
 // Start session and enforce admin-only access
 session_start();
@@ -20,6 +21,7 @@ $totalAssessments = (int)$conn->query("SELECT COUNT(*) AS c FROM assessments")->
 // Fetch the 6 most recently registered user accounts
 $recentUsers = [];
 $uQ = $conn->query("SELECT full_name, email, role, status, created_at FROM users ORDER BY user_id DESC LIMIT 6");
+
 while ($r = $uQ->fetch_assoc()) {
     $recentUsers[] = $r;
 }
@@ -39,26 +41,177 @@ $aNav = [
 // Render staff layout header with active navigation state
 renderStaffHeader("Admin Portal", "Admin Dashboard", "dashboard.php", $userName, $aNav, "01");
 ?>
+
+<style>
+    /* Recently registered accounts heading */
+    .recent-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 14px;
+    }
+
+    .recent-heading h2 {
+        margin-bottom: 0;
+    }
+
+    .recent-manage-link {
+        font-size: 13px;
+        color: #285d82;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    .recent-manage-link:hover {
+        color: #5596bd;
+    }
+
+    /* Desktop table */
+    .recent-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .recent-mobile-list {
+        display: none;
+    }
+
+    /* Mobile account card */
+    .recent-user-card {
+        background: #ffffff;
+        border: 1px solid #e5eef5;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 12px;
+        box-shadow: 0 3px 12px rgba(40, 93, 130, 0.04);
+    }
+
+    .recent-user-card:last-child {
+        margin-bottom: 0;
+    }
+
+    .recent-user-name {
+        color: #294c68;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.5;
+        margin-bottom: 7px;
+        overflow-wrap: anywhere;
+    }
+
+    .recent-user-email {
+        color: #71899c;
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        margin-bottom: 13px;
+    }
+
+    .recent-user-details {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 9px;
+        font-size: 12px;
+        color: #56738a;
+    }
+
+    .recent-user-role {
+        text-transform: capitalize;
+        font-weight: 600;
+        background: #edf6fc;
+        padding: 5px 10px;
+        border-radius: 20px;
+    }
+
+    .recent-user-date {
+        color: #8197a9;
+        font-size: 12px;
+    }
+
+    /* Mobile responsive layout */
+    @media (max-width: 780px) {
+
+        .recent-heading {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        /* Hide desktop table on mobile */
+        .recent-table-wrap {
+            display: none;
+        }
+
+        /* Show mobile account cards */
+        .recent-mobile-list {
+            display: block;
+            width: 100%;
+        }
+
+        .recent-user-card {
+            padding: 15px;
+        }
+
+        .recent-user-details {
+            gap: 8px;
+        }
+    }
+</style>
+
 <!-- Page title and overview subtitle -->
 <h1 class="page-title">System Overview</h1>
-<p class="page-description">Monitor users, counsellors, wellbeing assessments, and appointment activity across MindCare.</p>
+
+<p class="page-description">
+    Monitor users, counsellors, wellbeing assessments, and appointment activity across MindCare.
+</p>
 
 <!-- System-wide summary metric cards -->
 <div class="stat-grid">
-    <div class="stat-card"><div class="lbl">Registered Students</div><div class="num"><?php echo $totalStudents; ?></div></div>
-    <div class="stat-card"><div class="lbl">Active Counsellors</div><div class="num"><?php echo $totalCounsellors; ?></div></div>
-    <div class="stat-card"><div class="lbl">Total Appointments</div><div class="num"><?php echo $totalAppts; ?></div></div>
-    <div class="stat-card"><div class="lbl">Assessments Taken</div><div class="num"><?php echo $totalAssessments; ?></div></div>
+
+    <div class="stat-card">
+        <div class="lbl">Registered Students</div>
+        <div class="num"><?php echo $totalStudents; ?></div>
+    </div>
+
+    <div class="stat-card">
+        <div class="lbl">Active Counsellors</div>
+        <div class="num"><?php echo $totalCounsellors; ?></div>
+    </div>
+
+    <div class="stat-card">
+        <div class="lbl">Total Appointments</div>
+        <div class="num"><?php echo $totalAppts; ?></div>
+    </div>
+
+    <div class="stat-card">
+        <div class="lbl">Assessments Taken</div>
+        <div class="num"><?php echo $totalAssessments; ?></div>
+    </div>
+
 </div>
 
-<!-- Recently registered accounts table card -->
+<!-- Recently Registered Accounts -->
 <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h2 style="margin-bottom:0;">Recently Registered Accounts</h2>
-        <a href="users.php" style="font-size:13px; color:#285d82; font-weight:700; text-decoration:none;">Manage All Users →</a>
+
+    <div class="recent-heading">
+
+        <h2>Recently Registered Accounts</h2>
+
+        <a href="users.php" class="recent-manage-link">
+            Manage All Users →
+        </a>
+
     </div>
-    <div style="overflow-x:auto;">
+
+    <!-- Original desktop table -->
+    <div class="recent-table-wrap">
+
         <table>
+
             <thead>
                 <tr>
                     <th>Full Name</th>
@@ -68,20 +221,90 @@ renderStaffHeader("Admin Portal", "Admin Dashboard", "dashboard.php", $userName,
                     <th>Joined</th>
                 </tr>
             </thead>
+
             <tbody>
+
                 <?php foreach ($recentUsers as $u): ?>
+
                     <tr>
-                        <td><strong><?php echo htmlspecialchars($u['full_name']); ?></strong></td>
-                        <td><?php echo htmlspecialchars($u['email']); ?></td>
-                        <td style="text-transform:capitalize;"><?php echo htmlspecialchars($u['role']); ?></td>
-                        <td><span class="badge badge-<?php echo htmlspecialchars($u['status']); ?>"><?php echo htmlspecialchars($u['status']); ?></span></td>
-                        <td><?php echo htmlspecialchars(date("Y-m-d", strtotime($u['created_at']))); ?></td>
+
+                        <td>
+                            <strong>
+                                <?php echo htmlspecialchars($u['full_name']); ?>
+                            </strong>
+                        </td>
+
+                        <td>
+                            <?php echo htmlspecialchars($u['email']); ?>
+                        </td>
+
+                        <td style="text-transform:capitalize;">
+                            <?php echo htmlspecialchars($u['role']); ?>
+                        </td>
+
+                        <td>
+                            <span class="badge badge-<?php echo htmlspecialchars($u['status']); ?>">
+                                <?php echo htmlspecialchars($u['status']); ?>
+                            </span>
+                        </td>
+
+                        <td>
+                            <?php echo htmlspecialchars(date("Y-m-d", strtotime($u['created_at']))); ?>
+                        </td>
+
                     </tr>
+
                 <?php endforeach; ?>
+
             </tbody>
+
         </table>
+
     </div>
+
+    <!-- Mobile account cards -->
+    <div class="recent-mobile-list">
+
+        <?php foreach ($recentUsers as $u): ?>
+
+            <div class="recent-user-card">
+
+                <!-- User name -->
+                <div class="recent-user-name">
+                    <?php echo htmlspecialchars($u['full_name']); ?>
+                </div>
+
+                <!-- User email -->
+                <div class="recent-user-email">
+                    <?php echo htmlspecialchars($u['email']); ?>
+                </div>
+
+                <!-- User information -->
+                <div class="recent-user-details">
+
+                    <span class="recent-user-role">
+                        <?php echo htmlspecialchars($u['role']); ?>
+                    </span>
+
+                    <span class="badge badge-<?php echo htmlspecialchars($u['status']); ?>">
+                        <?php echo htmlspecialchars($u['status']); ?>
+                    </span>
+
+                    <span class="recent-user-date">
+                        Joined:
+                        <?php echo htmlspecialchars(date("Y-m-d", strtotime($u['created_at']))); ?>
+                    </span>
+
+                </div>
+
+            </div>
+
+        <?php endforeach; ?>
+
+    </div>
+
 </div>
+
 <?php
 // Render staff layout footer and closing tags
 renderStaffFooter();
