@@ -20,8 +20,11 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     role ENUM('student', 'counsellor', 'admin') NOT NULL DEFAULT 'student',
     status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+    email_verified TINYINT(1) NOT NULL DEFAULT 1,
+    avatar_path VARCHAR(255) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
+
 
 -- Counsellors profile table linked to users
 CREATE TABLE counsellors (
