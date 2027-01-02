@@ -3,7 +3,22 @@ session_start();
 
 $isLoggedIn = isset($_SESSION['mindcareLoggedIn']) && $_SESSION['mindcareLoggedIn'] === true;
 $userName = $_SESSION['mindcareName'] ?? 'User';
+$profilePicture = $_SESSION['profilePicture'] ?? '';
 $role = $_SESSION['role'] ?? 'student';
+
+
+// Get logged-in user's profile picture
+$profilePicture = $_SESSION['avatar_path'] ?? '';
+
+// Validate avatar path
+if (
+    !empty($profilePicture) &&
+    strpos($profilePicture, 'uploads/avatars/') !== 0
+) {
+    $profilePicture = '';
+}
+
+
 
 $portalUrl = "dashboard.php";
 
@@ -16,6 +31,7 @@ if ($role === 'admin') {
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,7 +39,6 @@ if ($role === 'admin') {
     <title>MindCare | Your Wellbeing Matters</title>
 
     <style>
-
         /* =========================================
            BASIC WEBSITE SETTINGS
         ========================================= */
@@ -81,17 +96,15 @@ if ($role === 'admin') {
             position: absolute;
             inset: 0;
 
-            background: linear-gradient(
-                120deg,
-                rgba(255, 255, 255, 0.35),
-                rgba(255, 255, 255, 0.05),
-                rgba(85, 150, 189, 0.08)
-            );
+            background: linear-gradient(120deg,
+                    rgba(255, 255, 255, 0.35),
+                    rgba(255, 255, 255, 0.05),
+                    rgba(85, 150, 189, 0.08));
 
             pointer-events: none;
         }
 
-        header > * {
+        header>* {
             position: relative;
             z-index: 1;
         }
@@ -191,11 +204,9 @@ if ($role === 'admin') {
         }
 
         .signup {
-            background: linear-gradient(
-                135deg,
-                rgba(40, 93, 130, 0.95),
-                rgba(85, 150, 189, 0.95)
-            );
+            background: linear-gradient(135deg,
+                    rgba(40, 93, 130, 0.95),
+                    rgba(85, 150, 189, 0.95));
 
             color: white;
             text-decoration: none;
@@ -246,8 +257,18 @@ if ($role === 'admin') {
             justify-content: center;
 
             font-weight: bold;
+
+            overflow: hidden;
+            flex-shrink: 0;
         }
 
+        .profile-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+            display: block;
+        }
 
         /* =========================================
            HERO SECTION
@@ -304,7 +325,9 @@ if ($role === 'admin') {
         }
 
         @keyframes blinkCursor {
-            0%, 100% {
+
+            0%,
+            100% {
                 opacity: 1;
             }
 
@@ -434,7 +457,9 @@ if ($role === 'admin') {
         }
 
         @keyframes brainFloat {
-            0%, 100% {
+
+            0%,
+            100% {
                 transform: translateY(0);
             }
 
@@ -444,7 +469,9 @@ if ($role === 'admin') {
         }
 
         @keyframes floatOne {
-            0%, 100% {
+
+            0%,
+            100% {
                 transform: translateY(0);
             }
 
@@ -454,7 +481,9 @@ if ($role === 'admin') {
         }
 
         @keyframes floatTwo {
-            0%, 100% {
+
+            0%,
+            100% {
                 transform: translateY(0);
             }
 
@@ -464,7 +493,9 @@ if ($role === 'admin') {
         }
 
         @keyframes softPulse {
-            0%, 100% {
+
+            0%,
+            100% {
                 transform: scale(1);
             }
 
@@ -935,7 +966,6 @@ if ($role === 'admin') {
             }
 
         }
-
     </style>
 </head>
 
@@ -975,7 +1005,19 @@ if ($role === 'admin') {
                 <a href="<?php echo htmlspecialchars($portalUrl); ?>" class="user-profile">
 
                     <div class="profile-avatar">
-                        <?php echo htmlspecialchars(strtoupper(substr($userName, 0, 1))); ?>
+
+                        <?php if (!empty($profilePicture)): ?>
+
+                            <img
+                                src="<?php echo htmlspecialchars($profilePicture); ?>"
+                                alt="Profile Picture">
+
+                        <?php else: ?>
+
+                            <?php echo htmlspecialchars(strtoupper(substr($userName, 0, 1))); ?>
+
+                        <?php endif; ?>
+
                     </div>
 
                     <span><?php echo htmlspecialchars($userName); ?></span>
@@ -1195,7 +1237,6 @@ if ($role === 'admin') {
 
 
     <script>
-
         // Typewriter animation for the hero heading and description.
         document.addEventListener("DOMContentLoaded", function() {
 
@@ -1283,8 +1324,8 @@ if ($role === 'admin') {
             typeFirst();
 
         });
-
     </script>
 
 </body>
+
 </html>
