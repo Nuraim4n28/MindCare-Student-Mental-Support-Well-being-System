@@ -116,7 +116,7 @@ $conn->close();
     <title>MindCare | Verify Email</title>
     <style>
         /* Reset and full-viewport centered background */
-        - {
+        * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
